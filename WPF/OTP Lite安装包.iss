@@ -1,8 +1,8 @@
 ; OTP Lite 安装程序脚本 (Inno Setup 6)
-; 版本 0.1.2.1
+; 版本 0.1.2.2
 
 #define MyAppName "OTP Lite"
-#define MyAppVersion "0.1.2.1"
+#define MyAppVersion "0.1.2.2"
 #define MyAppPublisher "OTP Lite"
 #define MyAppURL "https://github.com/Hxv1999/OTP-Lite"
 #define MyAppExeName "OTP Lite.exe"
@@ -18,6 +18,8 @@ AppPublisherURL={#MyAppURL}
 AppSupportURL={#MyAppURL}
 AppUpdatesURL={#MyAppURL}/releases
 DefaultDirName={localappdata}\{#MyAppName}
+; 已安装时默认使用上次的安装目录，而不是回到 DefaultDirName
+UsePreviousAppDir=yes
 PrivilegesRequired=lowest
 DefaultGroupName={#MyAppName}
 AllowNoIcons=yes
