@@ -1,3 +1,4 @@
+using System;
 using System.Windows;
 
 namespace OtpTool
@@ -31,6 +32,12 @@ namespace OtpTool
         }
 
         private void Cancel_Click(object sender, RoutedEventArgs e)
+        {
+            DialogResult = false;
+            Close();
+        }
+
+        private void TitleClose(object sender, EventArgs e)
         {
             DialogResult = false;
             Close();
