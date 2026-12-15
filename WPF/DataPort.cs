@@ -71,12 +71,25 @@ namespace OtpTool
                 d.Filter = "备份或密钥 (*.json;*.dat;*.txt)|*.json;*.dat;*.txt|所有文件|*.*";
                 if (d.ShowDialog() != WinForms.DialogResult.OK) return 0;
 
-                string text;
+                string text = null;
                 byte[] head = File.ReadAllBytes(d.FileName);
                 if (head.Length >= 8 && Encoding.ASCII.GetString(head, 0, 8) == "OTPENC01")
                 {
-                    // 加密备份：先解到明文 JSON 再走下面的解析
-                    text = CryptoBox.Decrypt(head, Vault.Password);
+                    // 加密备份：备份可能来自不同主密码环境，先试当前主密码，失败再让用户输入备份自己的密码
+                    bool decrypted = false;
+                    if (!string.IsNullOrEmpty(Vault.Password))
+                    {
+                        try { text = CryptoBox.Decrypt(head, Vault.Password); decrypted = true; }
+                        catch { }
+                    }
+                    for (int attempt = 0; !decrypted && attempt < 3; attempt++)
+                    {
+                        PasswordWindow pw = new PasswordWindow(false, "备份文件密码");
+                        if (pw.ShowDialog() != true) return 0;
+                        try { text = CryptoBox.Decrypt(head, pw.Password); decrypted = true; }
+                        catch { if (attempt < 2) Msg.Show("密码不正确，请重试。", "OTP Lite"); }
+                    }
+                    if (!decrypted) { Msg.Show("密码不正确，或数据文件被改动过。", "OTP Lite"); return 0; }
                 }
                 else text = File.ReadAllText(d.FileName, Encoding.UTF8);
 
