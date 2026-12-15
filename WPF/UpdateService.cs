@@ -151,10 +151,12 @@ namespace OtpTool
             return Assembly.GetExecutingAssembly().GetName().Version;
         }
 
+        // 统一补齐到四段：避免 Version(0,1,2) 的 Revision=-1 与 Version(0,1,2,0) 的 Revision=0 比较异常；
+        // 同时保留第四位，让 v0.1.2.1 与 v0.1.2.0 能正确区分并排序。
         private static Version Normalize(Version v)
         {
-            if (v == null) return new Version(0, 0, 0);
-            return new Version(v.Major, v.Minor, Math.Max(v.Build, 0));
+            if (v == null) return new Version(0, 0, 0, 0);
+            return new Version(v.Major, v.Minor, Math.Max(v.Build, 0), Math.Max(v.Revision, 0));
         }
 
         private static Version ParseVersion(string tag)
