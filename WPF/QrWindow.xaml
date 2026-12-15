@@ -1,0 +1,56 @@
+<Window x:Class="OtpTool.QrWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:OtpTool"
+        Title="二维码" Height="644" Width="500" ResizeMode="NoResize"
+        WindowStyle="None"
+        WindowStartupLocation="CenterOwner" Background="{DynamicResource BgBrush}"
+        FontFamily="{DynamicResource AppFont}">
+    <Grid Background="{DynamicResource BgBrush}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="44"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <local:TitleBar x:Name="titleBar" Grid.Row="0" Title="二维码" CloseRequested="TitleClose"/>
+
+        <Grid Grid.Row="1" Margin="24,14,24,20">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <!-- 账户名：居中深蓝粗体 -->
+            <TextBlock x:Name="nameText" Grid.Row="0" FontSize="20" FontWeight="Bold"
+                       Foreground="{DynamicResource TextBrush}" HorizontalAlignment="Center"
+                       Margin="0,4,0,16"/>
+
+            <!-- 白色圆角卡片包住二维码 -->
+            <Border Grid.Row="1" Background="{DynamicResource CardBrush}"
+                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                    CornerRadius="16" Padding="20">
+                <Image x:Name="qrImage" Stretch="Uniform" RenderOptions.BitmapScalingMode="NearestNeighbor"
+                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+
+            <!-- otpauth 链接：单行只读，紧凑不占空间 -->
+            <Border Grid.Row="2" Margin="0,14,0,0" Height="32" CornerRadius="9"
+                    Background="{DynamicResource FieldBrush}"
+                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
+                <TextBox x:Name="urlText" Height="30" FontSize="10" TextWrapping="NoWrap"
+                         IsReadOnly="True" Background="Transparent" BorderThickness="0"
+                         Foreground="{DynamicResource SubBrush}" VerticalContentAlignment="Center"
+                         Padding="10,0,10,0" Cursor="Hand"/>
+            </Border>
+
+            <!-- 底部按钮：复制链接(白底) / 保存 PNG(主题色)，居右 -->
+            <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+                <Button Content="复制链接" Width="100" Height="36" FontSize="12" Style="{StaticResource SoftBtn}" Click="CopyUrl_Click"/>
+                <Button Content="保存 PNG" Width="112" Height="36" FontSize="12" Style="{StaticResource AccentBtn}"
+                        Margin="10,0,0,0" Click="Save_Click"/>
+            </StackPanel>
+        </Grid>
+    </Grid>
+</Window>

@@ -1,0 +1,20 @@
+# 编译产物
+*.exe
+*.pdb
+*.obj
+bin/
+obj/
+
+# 用户数据（含真实密钥，绝不提交）
+accounts.json
+accounts.dat
+accounts*.json
+settings.json
+ui.json
+*.bak
+
+# 临时文件
+*.tmp
+*.log
+Thumbs.db
+desktop.ini
