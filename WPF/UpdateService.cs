@@ -75,7 +75,12 @@ namespace OtpTool
         {
             var list = new List<UpdateItem>();
             list.Add(new UpdateItem {
-                Tag = "v0.1.2.1", Date = "2026-12-15", IsCurrent = true, Ver = new Version(0, 1, 2, 1),
+                Tag = "v0.1.2.2", Date = "2026-12-15", IsCurrent = true, Ver = new Version(0, 1, 2, 2),
+                Url = ReleasesPage,
+                Body = "安装程序优化：电脑上已安装 OTP Lite 时，重新安装 / 升级默认定位到上次的安装目录，不再回到默认路径。"
+            });
+            list.Add(new UpdateItem {
+                Tag = "v0.1.2.1", Date = "2026-12-15", Ver = new Version(0, 1, 2, 1),
                 Url = ReleasesPage,
                 Body = "更新日志改进：没有新版本、检查失败或离线时，也会显示当前版本与历史版本的更新内容；远端可用时与服务器版本合并去重，并标注数据来源。"
             });
