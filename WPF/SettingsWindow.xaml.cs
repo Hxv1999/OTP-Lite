@@ -91,7 +91,7 @@ namespace OtpTool
 
             // 字体下拉框
             fontItems = new string[Theme.InstalledFonts().Length + 1];
-            fontItems[0] = "系统默认（微软雅黑 UI）";
+            fontItems[0] = "系统默认";
             string[] installed = Theme.InstalledFonts();
             for (int i = 0; i < installed.Length; i++) fontItems[i + 1] = installed[i];
             cbFont.ItemsSource = fontItems;
@@ -429,7 +429,10 @@ namespace OtpTool
                 AppCfg.Encrypt = wantEncrypt;
                 try
                 {
-                    Vault.WriteJson(Vault.ReadJson());
+                    // 还没有数据文件时 ReadJson 返回 null，加密不能处理 null，用空数组兜底
+                    string current = Vault.ReadJson();
+                    if (string.IsNullOrEmpty(current)) current = "[]";
+                    Vault.WriteJson(current);
                 }
                 catch (Exception ex) { Msg.Show("切换加密失败：" + ex.Message, "OTP Lite"); return; }
             }
