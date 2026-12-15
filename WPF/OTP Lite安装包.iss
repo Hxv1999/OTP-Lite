@@ -1,0 +1,56 @@
+; OTP Lite 安装程序脚本 (Inno Setup 6)
+; 版本 0.1.2.1
+
+#define MyAppName "OTP Lite"
+#define MyAppVersion "0.1.2.1"
+#define MyAppPublisher "OTP Lite"
+#define MyAppURL "https://github.com/Hxv1999/OTP-Lite"
+#define MyAppExeName "OTP Lite.exe"
+#define MyAppAssocName "OTP Lite"
+
+[Setup]
+AppId={{8F2E1C4A-6D5B-4A3E-9C7E-1B2D3F4A5E6D}
+AppName={#MyAppName}
+AppVersion={#MyAppVersion}
+AppVerName={#MyAppName} {#MyAppVersion}
+AppPublisher={#MyAppPublisher}
+AppPublisherURL={#MyAppURL}
+AppSupportURL={#MyAppURL}
+AppUpdatesURL={#MyAppURL}/releases
+DefaultDirName={localappdata}\{#MyAppName}
+PrivilegesRequired=lowest
+DefaultGroupName={#MyAppName}
+AllowNoIcons=yes
+LicenseFile=安装包\LICENSE
+OutputDir=.
+OutputBaseFilename=OTP-Lite-{#MyAppVersion}-setup
+SetupIconFile=app.ico
+Compression=lzma2/max
+SolidCompression=yes
+WizardStyle=modern
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+UninstallDisplayIcon={app}\{#MyAppExeName}
+UninstallDisplayName={#MyAppName} {#MyAppVersion}
+
+[Languages]
+Name: "cn"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
+Name: "english"; MessagesFile: "compiler:Default.isl"
+
+[Tasks]
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+
+[Files]
+Source: "安装包\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion
+Source: "安装包\{#MyAppExeName}.config"; DestDir: "{app}"; Flags: ignoreversion
+Source: "安装包\README.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "安装包\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
+Source: "安装包\app.ico"; DestDir: "{app}"; Flags: ignoreversion
+
+[Icons]
+Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\app.ico"
+Name: "{group}\{cm:UninstallProgram,{#MyAppName}}"; Filename: "{uninstallexe}"
+Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\app.ico"; Tasks: desktopicon
+
+[Run]
+Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
