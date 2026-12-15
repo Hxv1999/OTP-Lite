@@ -1,6 +1,8 @@
 # 编译产物
 *.exe
 *.pdb
+*.zip
+WPF/安装包/
 *.obj
 bin/
 obj/
