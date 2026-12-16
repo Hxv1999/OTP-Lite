@@ -7,6 +7,7 @@ using System.IO;
 using System.Net;
 using System.Text;
 using System.Security.Cryptography;
+using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 
 namespace OtpTool
@@ -588,9 +589,44 @@ namespace OtpTool
             return b;
         }
 
+        // PBKDF2-HMAC-SHA1 分块并行：结果和 Rfc2898DeriveBytes 完全一致，但多核机器快近一倍。
+        // 派生 64 字节 = 4 个 20 字节块，各块彼此独立，可同时算（算法见 RFC 2898）。
+        private static byte[] Pbkdf2Block(byte[] pwdBytes, byte[] salt, int iter, uint block)
+        {
+            using (HMACSHA1 h = new HMACSHA1(pwdBytes))
+            {
+                byte[] input = new byte[salt.Length + 4];
+                Array.Copy(salt, input, salt.Length);
+                input[salt.Length] = (byte)(block >> 24);
+                input[salt.Length + 1] = (byte)(block >> 16);
+                input[salt.Length + 2] = (byte)(block >> 8);
+                input[salt.Length + 3] = (byte)block;
+                byte[] u = h.ComputeHash(input);
+                byte[] acc = (byte[])u.Clone();
+                for (int i = 1; i < iter; i++)
+                {
+                    u = h.ComputeHash(u);
+                    for (int j = 0; j < acc.Length; j++) acc[j] ^= u[j];
+                }
+                return acc;
+            }
+        }
+
         private static byte[] Derive(string pwd, byte[] salt, int iter, int len)
         {
-            using (Rfc2898DeriveBytes k = new Rfc2898DeriveBytes(pwd, salt, iter)) return k.GetBytes(len);
+            const int hlen = 20;   // HMAC-SHA1 输出 20 字节
+            int blocks = (len + hlen - 1) / hlen;
+            byte[] pwdBytes = Encoding.UTF8.GetBytes(pwd);
+            byte[][] parts = new byte[blocks][];
+            Parallel.For(0, blocks, delegate(int i)
+            {
+                parts[i] = Pbkdf2Block(pwdBytes, salt, iter, (uint)(i + 1));
+            });
+            byte[] all = new byte[blocks * hlen];
+            for (int i = 0; i < blocks; i++) Array.Copy(parts[i], 0, all, i * hlen, hlen);
+            byte[] key = new byte[len];
+            Array.Copy(all, key, len);
+            return key;
         }
 
         private static byte[] AesRun(byte[] key, byte[] iv, byte[] data, bool encrypt)
@@ -703,6 +739,39 @@ namespace OtpTool
         public static bool Unlocked;
         public static string Password;
 
+        // 启动解密缓存：解锁验证和加载账号原本各解密一次（每次 120000 轮 PBKDF2），
+        // 这里缓存明文，并用「文件路径 + 最后写入时间 + 长度」判断文件是否已变（同步 Pull 覆盖后自动失效）。
+        private static string cachedJson;
+        private static string cachedPath;
+        private static DateTime cachedWrite;
+        private static long cachedLength;
+
+        private static bool CacheValid(string path)
+        {
+            if (cachedJson == null || !string.Equals(cachedPath, path, StringComparison.OrdinalIgnoreCase)) return false;
+            try
+            {
+                FileInfo fi = new FileInfo(path);
+                return fi.Exists && fi.Length == cachedLength && fi.LastWriteTimeUtc == cachedWrite;
+            }
+            catch { return false; }
+        }
+
+        private static void CacheSet(string path, string json)
+        {
+            cachedJson = json;
+            cachedPath = path;
+            try
+            {
+                FileInfo fi = new FileInfo(path);
+                cachedLength = fi.Length;
+                cachedWrite = fi.LastWriteTimeUtc;
+            }
+            catch { cachedPath = null; }
+        }
+
+        public static void InvalidateCache() { cachedJson = null; cachedPath = null; }
+
         public static string FileName
         {
             get { return AppCfg.Encrypt ? "accounts.dat" : "accounts.json"; }
@@ -733,9 +802,14 @@ namespace OtpTool
         {
             string f = Exists;
             if (f == null) return null;
+            if (CacheValid(f)) return cachedJson;
+            string json;
             if (f.EndsWith(".dat", StringComparison.OrdinalIgnoreCase))
-                return CryptoBox.Decrypt(File.ReadAllBytes(f), Password);
-            return File.ReadAllText(f, Encoding.UTF8);
+                json = CryptoBox.Decrypt(File.ReadAllBytes(f), Password);
+            else
+                json = File.ReadAllText(f, Encoding.UTF8);
+            CacheSet(f, json);
+            return json;
         }
 
         public static void WriteJson(string json)
@@ -761,6 +835,7 @@ namespace OtpTool
             {
                 File.WriteAllText(f, json, new UTF8Encoding(false));
             }
+            CacheSet(f, json);   // 刚写的内容已知，直接入缓存
         }
 
         // 供同步/备份用：拿到当前数据文件的原始字节
@@ -950,6 +1025,7 @@ namespace OtpTool
             if (File.Exists(local))
                 File.Copy(local, local + ".bak", true);
             File.WriteAllBytes(local, remote);
+            Vault.InvalidateCache();   // 文件被覆盖，缓存的明文已过期
             return "已从网盘更新到本机";
         }
 
