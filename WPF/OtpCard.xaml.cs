@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
@@ -20,14 +21,25 @@ namespace OtpTool
         private string code = "";
         private bool masked;
 
-        // 倒计时环：只建一次图元，之后每帧只改端点，避免每秒 Clear/Add 造成的闪烁与卡顿
+        // 倒计时环：整圆 + 虚线长度表示剩余比例，刷新时只改一个数字，不再重建 PathGeometry
         private const double RingSize = 38;
         private const double RingRadius = 15;
         private const double RingThick = 3;
+        private const double RingCircumference = 2 * Math.PI * RingRadius;
         private Ellipse ringTrack;
         private Path ringArc;
-        private PathFigure arcFig;
-        private ArcSegment arcSeg;
+        private double lastDash = -1;
+
+        // 头像解码缓存：同一张头像只在首次解码，搜索/重建卡片时直接复用
+        private static readonly Dictionary<string, ImageSource> AvatarCache = new Dictionary<string, ImageSource>();
+        private static readonly Geometry AvatarClip = CreateAvatarClip();
+
+        private static Geometry CreateAvatarClip()
+        {
+            Geometry g = new EllipseGeometry(new Rect(0, 0, 100, 100));
+            g.Freeze();
+            return g;
+        }
 
         private long lastSlot = long.MinValue;
         private int lastRemain = int.MinValue;
@@ -53,24 +65,15 @@ namespace OtpTool
             Canvas.SetTop(ringTrack, cy - RingRadius);
             ringCanvas.Children.Add(ringTrack);
 
-            arcSeg = new ArcSegment
-            {
-                Size = new Size(RingRadius, RingRadius),
-                SweepDirection = SweepDirection.Clockwise,
-                IsLargeArc = false,
-                Point = PointOn(cx, cy, RingRadius, -90)
-            };
-            arcFig = new PathFigure { StartPoint = PointOn(cx, cy, RingRadius, -90), IsClosed = false };
-            arcFig.Segments.Add(arcSeg);
-            PathGeometry geo = new PathGeometry();
-            geo.Figures.Add(arcFig);
-
+            // 整圆几何只建一次；旋转 -90° 让起点落在正上方，顺时针画出剩余比例
             ringArc = new Path
             {
-                Data = geo,
+                Data = new EllipseGeometry(new Point(cx, cy), RingRadius, RingRadius),
                 StrokeThickness = RingThick,
                 StrokeStartLineCap = PenLineCap.Round,
-                StrokeEndLineCap = PenLineCap.Round
+                StrokeEndLineCap = PenLineCap.Round,
+                StrokeDashArray = new DoubleCollection { 0, RingCircumference + 2 },
+                RenderTransform = new RotateTransform(-90, cx, cy)
             };
             ringArc.SetResourceReference(Shape.StrokeProperty, "AccentBrush");
             ringCanvas.Children.Add(ringArc);
@@ -90,6 +93,7 @@ namespace OtpTool
 
         public void SetMasked(bool m)
         {
+            if (masked == m) return;    // 状态没变就不重算验证码
             masked = m;
             lastSlot = long.MinValue;   // 强制重刷文本
             Update(DateTime.UtcNow);
@@ -104,20 +108,36 @@ namespace OtpTool
             string text = string.IsNullOrEmpty(Acc.Avatar) ? initial : Acc.Avatar;
 
             Image img = null;
-            if (!string.IsNullOrEmpty(Acc.AvatarImage))
+            string b64 = Acc.AvatarImage;
+            if (!string.IsNullOrEmpty(b64))
             {
-                try
+                ImageSource cached;
+                lock (AvatarCache) AvatarCache.TryGetValue(b64, out cached);
+                if (cached == null)
                 {
-                    byte[] b = Convert.FromBase64String(Acc.AvatarImage);
-                    using (System.IO.MemoryStream ms = new System.IO.MemoryStream(b))
+                    try
                     {
-                        BitmapImage bi = new BitmapImage();
-                        bi.BeginInit(); bi.CacheOption = BitmapCacheOption.OnLoad; bi.StreamSource = ms; bi.EndInit();
-                        img = new Image { Source = bi, Stretch = Stretch.UniformToFill, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-                        img.Clip = new EllipseGeometry(new Rect(0, 0, 100, 100));
+                        byte[] b = Convert.FromBase64String(b64);
+                        using (System.IO.MemoryStream ms = new System.IO.MemoryStream(b))
+                        {
+                            BitmapImage bi = new BitmapImage();
+                            bi.BeginInit(); bi.CacheOption = BitmapCacheOption.OnLoad; bi.StreamSource = ms; bi.EndInit();
+                            bi.Freeze();
+                            cached = bi;
+                        }
+                        lock (AvatarCache)
+                        {
+                            if (AvatarCache.Count >= 80) AvatarCache.Clear();
+                            AvatarCache[b64] = cached;
+                        }
                     }
+                    catch { cached = null; }
                 }
-                catch { img = null; }
+                if (cached != null)
+                {
+                    img = new Image { Source = cached, Stretch = Stretch.UniformToFill, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+                    img.Clip = AvatarClip;
+                }
             }
 
             if (img != null)
@@ -192,19 +212,15 @@ namespace OtpTool
         private void DrawRing(double frac)
         {
             if (frac < 0) frac = 0; if (frac > 1) frac = 1;
-            double sweep = frac * 359.95;          // 留一点缝，避免首尾重合看不见
-            double cx = RingSize / 2, cy = RingSize / 2;
-
-            // 只改端点，不重建图形
-            arcSeg.IsLargeArc = sweep > 180;
-            arcSeg.Point = PointOn(cx, cy, RingRadius, -90 + sweep);
-            ringArc.Visibility = sweep < 0.3 ? Visibility.Hidden : Visibility.Visible;
-        }
-
-        private static Point PointOn(double cx, double cy, double r, double angleDeg)
-        {
-            double a = angleDeg * Math.PI / 180.0;
-            return new Point(cx + r * Math.Cos(a), cy + r * Math.Sin(a));
+            // 留 1.5px 的缝，避免首尾重合看不见；变化不足 0.15px 就不改，减少重绘
+            double len = frac * (RingCircumference - 1.5);
+            DoubleCollection dash = ringArc.StrokeDashArray;
+            if (dash != null && dash.Count > 0 && Math.Abs(len - lastDash) >= 0.15)
+            {
+                lastDash = len;
+                dash[0] = len;
+            }
+            ringArc.Visibility = len < 1 ? Visibility.Hidden : Visibility.Visible;
         }
 
         private static string Group(string s)
