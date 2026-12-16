@@ -89,10 +89,10 @@ namespace OtpTool
                 rbCustom.SetResourceReference(ForegroundProperty, "TextBrush");
             }
 
-            // 字体下拉框
-            fontItems = new string[Theme.InstalledFonts().Length + 1];
-            fontItems[0] = "系统默认";
+            // 字体下拉框（枚举系统字体只做一次）
             string[] installed = Theme.InstalledFonts();
+            fontItems = new string[installed.Length + 1];
+            fontItems[0] = "系统默认";
             for (int i = 0; i < installed.Length; i++) fontItems[i + 1] = installed[i];
             cbFont.ItemsSource = fontItems;
             string cur = string.IsNullOrEmpty(Theme.FontName) ? fontItems[0] : Theme.FontName;
