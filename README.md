@@ -32,7 +32,7 @@ dotnet build "OTP Lite.csproj" -c Release
 
 也可以双击 `WPF\重新编译.bat`。产物为 `WPF\bin\Release\net48\OTP Lite.exe`（单 exe，无第三方 DLL 依赖）。
 
-程序集版本：`0.1.2.3`。
+程序集版本：`0.1.2.4`。
 
 ## 数据存放
 
