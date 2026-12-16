@@ -50,7 +50,7 @@ dotnet build "OTP Lite.csproj" -c Release
 
 或直接双击 `重新编译.bat`。产物在 `bin\Release\net48\OTP Lite.exe`（单 exe，无第三方 DLL 依赖），另有一份复制到本目录 `OTP Lite.exe` 便于直接分发。
 
-程序集版本：`0.1.2.2`。
+程序集版本：`0.1.2.3`。
 
 ## 数据存放
 
