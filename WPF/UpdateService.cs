@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Net;
@@ -75,7 +75,12 @@ namespace OtpTool
         {
             var list = new List<UpdateItem>();
             list.Add(new UpdateItem {
-                Tag = "v0.1.2.3", Date = "2026-12-16", IsCurrent = true, Ver = new Version(0, 1, 2, 3),
+                Tag = "v0.1.2.4", Date = "2026-12-16", IsCurrent = true, Ver = new Version(0, 1, 2, 4),
+                Url = ReleasesPage,
+                Body = "启动提速：解密密钥改为多核并行派生、并缓存解密结果避免重复解密，加密账号的启动时间从约 5 秒降到约 1.7 秒；数据格式不变，旧数据照常打开。"
+            });
+            list.Add(new UpdateItem {
+                Tag = "v0.1.2.3", Date = "2026-12-16", Ver = new Version(0, 1, 2, 3),
                 Url = ReleasesPage,
                 Body = "性能优化：倒计时刷新从 30fps 降到 10fps 并改用轻量虚线绘制，窗口隐藏 / 最小化时停表；搜索输入防抖、列表卡片复用、头像解码缓存，账号多或打字时明显更跟手。"
             });
