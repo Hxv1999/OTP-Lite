@@ -27,6 +27,7 @@ namespace OtpTool
         private bool quitting;
         private bool masked;
         private DispatcherTimer statusTimer;
+        private DispatcherTimer searchTimer;
         private string baseStatus = "";
 
         public MainWindow()
@@ -110,15 +111,34 @@ namespace OtpTool
         #region 时钟
         private void SetupClock()
         {
-            // 33ms ≈ 30fps：倒计时环连续走动，肉眼看不到台阶
-            clock = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(33) };
+            // 100ms 足够让倒计时环看起来连续；Background 优先级让输入/点击先响应
+            clock = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(100) };
             clock.Tick += delegate
             {
                 if (!IsVisible || WindowState == WindowState.Minimized) return;
                 DateTime now = DateTime.UtcNow;
-                foreach (OtpCard c in cards) c.Update(now);
+                for (int i = 0; i < cards.Count; i++) cards[i].Update(now);
             };
             clock.Start();
+            IsVisibleChanged += delegate { SyncClock(); };
+        }
+
+        // 窗口隐藏 / 最小化时停表，避免后台空转耗 CPU
+        private void SyncClock()
+        {
+            if (clock == null) return;
+            bool run = IsVisible && WindowState != WindowState.Minimized;
+            if (run && !clock.IsEnabled) clock.Start();
+            else if (!run && clock.IsEnabled) clock.Stop();
+        }
+
+        // 账号较多时进一步降频，照顾低配机器
+        private void RefreshClockInterval()
+        {
+            if (clock == null) return;
+            double ms = cards.Count > 40 ? 200 : 100;
+            if (Math.Abs(clock.Interval.TotalMilliseconds - ms) > 1)
+                clock.Interval = TimeSpan.FromMilliseconds(ms);
         }
         #endregion
 
@@ -208,12 +228,21 @@ namespace OtpTool
             }
         }
 
+        private OtpCard CreateCard(Account a)
+        {
+            OtpCard c = new OtpCard();
+            c.Set(a);
+            c.SetMasked(masked);
+            c.EditRequested += delegate(object s, Account acc) { EditAccount(acc); };
+            c.DeleteRequested += delegate(object s, Account acc) { DeleteAccount(acc); };
+            c.QrRequested += delegate(object s, Account acc) { ShowQr(acc); };
+            return c;
+        }
+
         private void Rebuild()
         {
-            cards.Clear();
-            CardList.Children.Clear();
             string q = SearchBox.Text == null ? "" : SearchBox.Text.Trim().ToLowerInvariant();
-            int shown = 0;
+            var shownList = new List<Account>();
             foreach (Account a in accounts)
             {
                 if (q.Length > 0)
@@ -221,18 +250,35 @@ namespace OtpTool
                     string hay = ((a.Name ?? "") + " " + (a.Note ?? "")).ToLowerInvariant();
                     if (hay.IndexOf(q) < 0) continue;
                 }
-                OtpCard c = new OtpCard();
-                c.Set(a);
-                c.SetMasked(masked);
-                c.EditRequested += delegate(object s, Account acc) { EditAccount(acc); };
-                c.DeleteRequested += delegate(object s, Account acc) { DeleteAccount(acc); };
-                c.QrRequested += delegate(object s, Account acc) { ShowQr(acc); };
+                shownList.Add(a);
+            }
+
+            // 复用已有卡片：只更新账号真的变了的，头像不再重复解码，控件也不反复重建
+            int common = Math.Min(cards.Count, shownList.Count);
+            for (int i = 0; i < common; i++)
+            {
+                OtpCard c = cards[i];
+                if (!ReferenceEquals(c.Acc, shownList[i]))
+                {
+                    c.Set(shownList[i]);
+                    c.SetMasked(masked);
+                }
+            }
+            for (int i = cards.Count - 1; i >= common; i--)
+            {
+                CardList.Children.Remove(cards[i]);
+                cards.RemoveAt(i);
+            }
+            for (int i = common; i < shownList.Count; i++)
+            {
+                OtpCard c = CreateCard(shownList[i]);
                 CardList.Children.Add(c);
                 cards.Add(c);
-                shown++;
             }
-            EmptyHint.Visibility = shown == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+            EmptyHint.Visibility = shownList.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             SetBaseStatus(accounts.Count + " 个账号 · 本地离线生成");
+            RefreshClockInterval();
         }
 
         private void SetVersion()
@@ -284,7 +330,17 @@ namespace OtpTool
         #endregion
 
         #region 搜索与工具条
-        private void SearchBox_TextChanged(object sender, TextChangedEventArgs e) { Rebuild(); }
+        // 输入防抖：连续打字只重建一次列表，避免每敲一个字符都刷新全部卡片
+        private void SearchBox_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            if (searchTimer == null)
+            {
+                searchTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(120) };
+                searchTimer.Tick += delegate { searchTimer.Stop(); Rebuild(); };
+            }
+            searchTimer.Stop();
+            searchTimer.Start();
+        }
 
         private void MaskBtn_Click(object sender, RoutedEventArgs e)
         {
@@ -371,6 +427,7 @@ namespace OtpTool
         {
             if (maxBtn != null)
                 maxBtn.Content = WindowState == WindowState.Maximized ? "\uE923" : "\uE922";
+            SyncClock();
         }
     }
 
