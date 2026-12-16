@@ -75,7 +75,12 @@ namespace OtpTool
         {
             var list = new List<UpdateItem>();
             list.Add(new UpdateItem {
-                Tag = "v0.1.2.2", Date = "2026-12-15", IsCurrent = true, Ver = new Version(0, 1, 2, 2),
+                Tag = "v0.1.2.3", Date = "2026-12-16", IsCurrent = true, Ver = new Version(0, 1, 2, 3),
+                Url = ReleasesPage,
+                Body = "性能优化：倒计时刷新从 30fps 降到 10fps 并改用轻量虚线绘制，窗口隐藏 / 最小化时停表；搜索输入防抖、列表卡片复用、头像解码缓存，账号多或打字时明显更跟手。"
+            });
+            list.Add(new UpdateItem {
+                Tag = "v0.1.2.2", Date = "2026-12-15", Ver = new Version(0, 1, 2, 2),
                 Url = ReleasesPage,
                 Body = "安装程序优化：电脑上已安装 OTP Lite 时，重新安装 / 升级默认定位到上次的安装目录，不再回到默认路径。"
             });
