@@ -1,8 +1,8 @@
 ; OTP Lite 安装程序脚本 (Inno Setup 6)
-; 版本 0.1.2.2
+; 版本 0.1.2.3
 
 #define MyAppName "OTP Lite"
-#define MyAppVersion "0.1.2.2"
+#define MyAppVersion "0.1.2.3"
 #define MyAppPublisher "OTP Lite"
 #define MyAppURL "https://github.com/Hxv1999/OTP-Lite"
 #define MyAppExeName "OTP Lite.exe"
