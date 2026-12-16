@@ -29,8 +29,7 @@ namespace OtpTool
             };
 
             AppCfg.Load();
-            Theme.Load();
-            Theme.Apply(Theme.ResolveDark());
+            Theme.Load();   // Load 内部已经 Apply，不要重复刷资源 / 材质
 
             // 单实例：若已有实例，通知它恢复窗口（含从托盘唤起），然后安静退出
             bool isNew;
