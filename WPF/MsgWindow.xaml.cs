@@ -75,6 +75,14 @@ namespace OtpTool
             PreviewKeyDown += MsgWindow_PreviewKeyDown;
         }
 
+        /// <summary>把两个按钮改成自定义文案（用于二选一场景）。okText 为右按钮（强调色），noText 为左按钮。</summary>
+        public void SetChoiceText(string okText, string noText)
+        {
+            if (!string.IsNullOrEmpty(okText)) { okBtn.Content = okText; okBtn.Width = 148; }
+            if (!string.IsNullOrEmpty(noText)) { noBtn.Content = noText; noBtn.Width = 118; }
+            noBtn.Visibility = Visibility.Visible;
+        }
+
         private void MsgWindow_PreviewKeyDown(object sender, KeyEventArgs e)
         {
             if (e.Key == Key.Escape)
@@ -155,6 +163,34 @@ namespace OtpTool
             {
                 // 极端情况下（如启动最早期的异常）退回系统对话框，保证仍能把话说完
                 return MessageBox.Show(text, caption, buttons, icon);
+            }
+        }
+
+        /// <summary>二选一对话框：返回 true=右按钮(okText)，false=左按钮(secondText)，null=关闭/取消。</summary>
+        public static bool? ShowChoice(string text, string caption, string okText, string secondText)
+        {
+            try
+            {
+                MsgWindow w = new MsgWindow(text, caption, MessageBoxButton.YesNo, MessageBoxImage.Question);
+                w.SetChoiceText(okText, secondText);
+                Window owner = FindOwner();
+                if (owner != null)
+                {
+                    w.Owner = owner;
+                    w.WindowStartupLocation = WindowStartupLocation.CenterOwner;
+                }
+                else
+                {
+                    w.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+                }
+                w.ShowDialog();
+                if (w.Result == MessageBoxResult.Yes) return true;
+                if (w.Result == MessageBoxResult.No) return false;
+                return null;
+            }
+            catch
+            {
+                return null;
             }
         }
 
