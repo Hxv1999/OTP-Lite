@@ -75,7 +75,12 @@ namespace OtpTool
         {
             var list = new List<UpdateItem>();
             list.Add(new UpdateItem {
-                Tag = "v0.1.2.4", Date = "2026-12-16", IsCurrent = true, Ver = new Version(0, 1, 2, 4),
+                Tag = "v0.1.2.5", Date = "2026-12-18", IsCurrent = true, Ver = new Version(0, 1, 2, 5),
+                Url = ReleasesPage,
+                Body = "修复倒计时圆环静止的问题：上一版改用虚线绘制后圆环不再走动，现已恢复正常，倒计时圈会随剩余时间平滑变化。"
+            });
+            list.Add(new UpdateItem {
+                Tag = "v0.1.2.4", Date = "2026-12-16", Ver = new Version(0, 1, 2, 4),
                 Url = ReleasesPage,
                 Body = "启动提速：解密密钥改为多核并行派生、并缓存解密结果避免重复解密，加密账号的启动时间从约 5 秒降到约 1.7 秒；数据格式不变，旧数据照常打开。"
             });
