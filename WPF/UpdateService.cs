@@ -16,6 +16,7 @@ namespace OtpTool
         public string Name { get; set; }
         public string Body { get; set; }
         public string Url { get; set; }
+        public string SetupUrl { get; set; }   // 安装包（setup.exe）直链，供程序内下载
         public string Date { get; set; }
         public Version Ver { get; set; }
 
@@ -60,7 +61,8 @@ namespace OtpTool
         public static bool Checking;     // 正在检查
         public static bool HasNew;       // 有新版本
         public static string LatestTag;  // 最新版本 tag
-        public static string LatestUrl;  // 最新版本下载地址
+        public static string LatestUrl;  // 最新版本下载地址（Releases 页面）
+        public static string LatestSetupUrl;  // 最新版本 setup.exe 直链（程序内下载用）
         public static string Error;      // 失败原因，null = 成功
         public static bool HasRemote;    // 是否成功拿到了远端版本（决定是否显示「最新」标记）
         public static readonly List<UpdateItem> Items = new List<UpdateItem>();
@@ -75,32 +77,44 @@ namespace OtpTool
         {
             var list = new List<UpdateItem>();
             list.Add(new UpdateItem {
-                Tag = "v0.1.2.5", Date = "2026-12-18", IsCurrent = true, Ver = new Version(0, 1, 2, 5),
+                Tag = "v0.1.2.6", Date = "2026-12-18", IsCurrent = true, Ver = new Version(0, 1, 2, 6),
                 Url = ReleasesPage,
+                SetupUrl = "https://github.com/Hxv1999/OTP-Lite/releases/download/v0.1.2.6/OTP-Lite-0.1.2.6-setup.exe",
+                Body = "下载体验优化：发现新版本后点「立即下载安装」会在程序内直接下载安装包并启动安装，不再跳转到网页；下载失败时自动回退到浏览器下载。"
+            });
+            list.Add(new UpdateItem {
+                Tag = "v0.1.2.5", Date = "2026-12-18", Ver = new Version(0, 1, 2, 5),
+                Url = ReleasesPage,
+                SetupUrl = "https://github.com/Hxv1999/OTP-Lite/releases/download/v0.1.2.5/OTP-Lite-0.1.2.5-setup.exe",
                 Body = "修复倒计时圆环静止的问题：上一版改用虚线绘制后圆环不再走动，现已恢复正常，倒计时圈会随剩余时间平滑变化。"
             });
             list.Add(new UpdateItem {
                 Tag = "v0.1.2.4", Date = "2026-12-16", Ver = new Version(0, 1, 2, 4),
                 Url = ReleasesPage,
+                SetupUrl = "https://github.com/Hxv1999/OTP-Lite/releases/download/v0.1.2.4/OTP-Lite-0.1.2.4-setup.exe",
                 Body = "启动提速：解密密钥改为多核并行派生、并缓存解密结果避免重复解密，加密账号的启动时间从约 5 秒降到约 1.7 秒；数据格式不变，旧数据照常打开。"
             });
             list.Add(new UpdateItem {
                 Tag = "v0.1.2.3", Date = "2026-12-16", Ver = new Version(0, 1, 2, 3),
                 Url = ReleasesPage,
+                SetupUrl = "https://github.com/Hxv1999/OTP-Lite/releases/download/v0.1.2.3/OTP-Lite-0.1.2.3-setup.exe",
                 Body = "性能优化：倒计时刷新从 30fps 降到 10fps 并改用轻量虚线绘制，窗口隐藏 / 最小化时停表；搜索输入防抖、列表卡片复用、头像解码缓存，账号多或打字时明显更跟手。"
             });
             list.Add(new UpdateItem {
                 Tag = "v0.1.2.2", Date = "2026-12-15", Ver = new Version(0, 1, 2, 2),
                 Url = ReleasesPage,
+                SetupUrl = "https://github.com/Hxv1999/OTP-Lite/releases/download/v0.1.2.2/OTP-Lite-0.1.2.2-setup.exe",
                 Body = "安装程序优化：电脑上已安装 OTP Lite 时，重新安装 / 升级默认定位到上次的安装目录，不再回到默认路径。"
             });
             list.Add(new UpdateItem {
                 Tag = "v0.1.2.1", Date = "2026-12-15", Ver = new Version(0, 1, 2, 1),
                 Url = ReleasesPage,
+                SetupUrl = "https://github.com/Hxv1999/OTP-Lite/releases/download/v0.1.2.1/OTP-Lite-0.1.2.1-setup.exe",
                 Body = "更新日志改进：没有新版本、检查失败或离线时，也会显示当前版本与历史版本的更新内容；远端可用时与服务器版本合并去重，并标注数据来源。"
             });
             list.Add(new UpdateItem {
                 Tag = "v0.1.2.0", Date = "2026-12-15", Ver = new Version(0, 1, 2, 0), Url = ReleasesPage,
+                SetupUrl = "https://github.com/Hxv1999/OTP-Lite/releases/download/v0.1.2.0/OTP-Lite-0.1.2.0-setup.exe",
                 Body = "初始版本，包含此前全部功能：\n" +
                        "· 关于页新增「检查更新」与更新日志，启动时后台自动检查最新版本；主界面右下角版本号可点击直达关于页；设置里的开关加入滑动动画。\n" +
                        "· 自绘提示 / 确认弹窗，与主界面同一套主题；恢复窗口原生开关动画；文字对比度按强调色自动切黑 / 白；新增自绘取色器与自定义色块回显。\n" +
@@ -109,6 +123,16 @@ namespace OtpTool
                        "· WPF 重写版首发：本地 TOTP、二维码导入导出、密钥 / JSON 备份、数据加密、本地与 WebDAV 同步、明暗主题。"
             });
             return list;
+        }
+
+        /// <summary>按发布命名规则拼出 setup.exe 直链（离线 / 远端未提供 assets 时使用）。</summary>
+        private static string BuildSetupUrl(string tag)
+        {
+            string t = string.IsNullOrEmpty(tag) ? "" : tag.Trim();
+            if (t.Length == 0) return ReleasesPage;
+            string ver = t.TrimStart('v', 'V');
+            return "https://github.com/Hxv1999/OTP-Lite/releases/download/" + t
+                + "/OTP-Lite-" + ver + "-setup.exe";
         }
 
         private static string NormTag(string tag)
@@ -258,12 +282,34 @@ namespace OtpTool
                     if (d.TryGetValue("draft", out dv) && Convert.ToString(dv) == "True") continue;
                     string body = Str(d, "body") ?? "";
                     body = body.TrimEnd('\r', '\n', ' ', '\t');
+                    string setupUrl = null;
+                    object oAssets;
+                    if (d.TryGetValue("assets", out oAssets))
+                    {
+                        object[] assetArr = oAssets as object[];
+                        if (assetArr != null)
+                        {
+                            foreach (object ao in assetArr)
+                            {
+                                Dictionary<string, object> ad = ao as Dictionary<string, object>;
+                                if (ad == null) continue;
+                                string an = Str(ad, "name") ?? "";
+                                if (an.EndsWith("setup.exe", StringComparison.OrdinalIgnoreCase))
+                                {
+                                    setupUrl = Str(ad, "browser_download_url");
+                                    if (string.IsNullOrEmpty(setupUrl)) setupUrl = Str(ad, "url");
+                                    break;
+                                }
+                            }
+                        }
+                    }
                     parsed.Add(new UpdateItem
                     {
                         Tag = tag,
                         Name = Str(d, "name"),
                         Body = body,
                         Url = Str(d, "html_url"),
+                        SetupUrl = setupUrl,
                         Date = Str(d, "published_at"),
                         Ver = ParseVersion(tag)
                     });
@@ -285,6 +331,9 @@ namespace OtpTool
                     HasNew = parsed.Count > 0 && parsed[0].Ver != null && parsed[0].Ver > cur;
                     LatestTag = parsed.Count > 0 ? parsed[0].Tag : null;
                     LatestUrl = parsed.Count > 0 ? parsed[0].Url : null;
+                    LatestSetupUrl = parsed.Count > 0 ? parsed[0].SetupUrl : null;
+                    if (!string.IsNullOrEmpty(LatestTag) && string.IsNullOrEmpty(LatestSetupUrl))
+                        LatestSetupUrl = BuildSetupUrl(LatestTag);   // 远端没给 assets 时按命名规则兜底
                     HasRemote = parsed.Count > 0;
 
                     // 无论有没有新版本，更新日志都要有内容：远端版本 + 内置版本合并
