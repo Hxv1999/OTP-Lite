@@ -329,9 +329,9 @@
                                             FocusVisualStyle="{x:Null}"/>
                                     <TextBlock x:Name="updateLink" Grid.Row="1" Grid.ColumnSpan="2"
                                                Visibility="Collapsed" Margin="0,10,0,0" FontSize="10.5">
-                                        <Hyperlink x:Name="updateHyperlink" RequestNavigate="Link_RequestNavigate"
+                                        <Hyperlink x:Name="updateHyperlink" RequestNavigate="UpdateLink_RequestNavigate"
                                                    Foreground="{DynamicResource AccentTextBrush}" TextDecorations="None">
-                                            <Run x:Name="updateLinkText" Text="前往下载"/>
+                                            <Run x:Name="updateLinkText" Text="立即下载安装"/>
                                         </Hyperlink>
                                     </TextBlock>
                                 </Grid>
