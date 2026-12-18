@@ -379,7 +379,7 @@ namespace OtpTool
             }
         }
 
-        // 更新链接：点击后直接在程序内下载安装包并启动，不再打开网页
+        // 更新链接：点击后弹出选择框，让用户选「浏览器下载」或「软件内下载并安装」
         private bool downloading;
         private void UpdateLink_RequestNavigate(object sender, RequestNavigateEventArgs e)
         {
@@ -387,14 +387,24 @@ namespace OtpTool
             if (downloading) return;
             string url = e.Uri == null ? null : e.Uri.AbsoluteUri;
             if (string.IsNullOrEmpty(url)) return;
-            // 只有 setup.exe 直链才走自动下载；其它（Releases 页面等）仍用浏览器打开
+            // 非 setup.exe 直链（如 Releases 页面）仍直接用浏览器打开
             if (url.IndexOf("setup.exe", StringComparison.OrdinalIgnoreCase) < 0)
             {
                 try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
                 catch { appliedText.Text = "无法打开链接：" + url; }
                 return;
             }
-            DownloadAndInstall(url);
+
+            bool? choice = Msg.ShowChoice(
+                "选择下载方式：\n\n「软件下载」由程序直接下载安装包并自动启动安装；\n「浏览器下载」用默认浏览器打开下载链接。",
+                "下载安装", "软件下载", "浏览器下载");
+            if (choice == null) return;   // 取消
+            if (choice == true) DownloadAndInstall(url);
+            else
+            {
+                try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
+                catch { Msg.Show("无法打开链接，请手动复制地址下载：" + url, "OTP Lite"); }
+            }
         }
 
         private async void DownloadAndInstall(string url)
