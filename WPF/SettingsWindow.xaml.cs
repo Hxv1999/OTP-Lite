@@ -289,7 +289,10 @@ namespace OtpTool
             {
                 updateStatus.SetResourceReference(TextBlock.ForegroundProperty, "SubBrush");
                 updateStatus.Text = UpdateService.Error;
-                SetUpdateLink(UpdateService.ReleasesPage, "手动查看 Releases 页面");
+                string fallbackSetup = UpdateService.LatestSetupUrl;
+                if (string.IsNullOrEmpty(fallbackSetup) && UpdateService.Items.Count > 0)
+                    fallbackSetup = UpdateService.Items[0].SetupUrl;
+                SetUpdateLink(string.IsNullOrEmpty(fallbackSetup) ? UpdateService.ReleasesPage : fallbackSetup, "立即下载安装");
                 // 检查失败也显示内置的当前版本与历史更新内容
                 RenderChangelog();
                 return;
@@ -299,8 +302,12 @@ namespace OtpTool
                 updateStatus.SetResourceReference(TextBlock.ForegroundProperty, "AccentTextBrush");
                 updateStatus.Text = "发现新版本 " + UpdateService.LatestTag
                     + "（当前 v" + ShortVer(UpdateService.CurrentVersion()) + "）";
-                SetUpdateLink(string.IsNullOrEmpty(UpdateService.LatestUrl)
-                    ? UpdateService.ReleasesPage : UpdateService.LatestUrl, "前往下载");
+                string setup = UpdateService.LatestSetupUrl;
+                if (string.IsNullOrEmpty(setup) && UpdateService.Items.Count > 0)
+                    setup = UpdateService.Items[0].SetupUrl;   // Items 已按版本降序，首项即最新
+                SetUpdateLink(string.IsNullOrEmpty(setup)
+                    ? (string.IsNullOrEmpty(UpdateService.LatestUrl) ? UpdateService.ReleasesPage : UpdateService.LatestUrl)
+                    : setup, "立即下载安装");
             }
             else
             {
@@ -369,6 +376,81 @@ namespace OtpTool
             catch
             {
                 appliedText.Text = "无法打开链接：" + e.Uri.AbsoluteUri;
+            }
+        }
+
+        // 更新链接：点击后直接在程序内下载安装包并启动，不再打开网页
+        private bool downloading;
+        private void UpdateLink_RequestNavigate(object sender, RequestNavigateEventArgs e)
+        {
+            e.Handled = true;
+            if (downloading) return;
+            string url = e.Uri == null ? null : e.Uri.AbsoluteUri;
+            if (string.IsNullOrEmpty(url)) return;
+            // 只有 setup.exe 直链才走自动下载；其它（Releases 页面等）仍用浏览器打开
+            if (url.IndexOf("setup.exe", StringComparison.OrdinalIgnoreCase) < 0)
+            {
+                try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
+                catch { appliedText.Text = "无法打开链接：" + url; }
+                return;
+            }
+            DownloadAndInstall(url);
+        }
+
+        private async void DownloadAndInstall(string url)
+        {
+            downloading = true;
+            updateHyperlink.IsEnabled = false;
+            string oldText = updateLinkText.Text;
+            try
+            {
+                updateStatus.SetResourceReference(TextBlock.ForegroundProperty, "AccentTextBrush");
+                updateStatus.Text = "正在下载安装包…";
+                updateLinkText.Text = "正在下载 0%";
+
+                string tag = string.IsNullOrEmpty(UpdateService.LatestTag) ? "latest" : UpdateService.LatestTag;
+                string temp = Path.Combine(Path.GetTempPath(), "OTP-Lite-" + tag + "-setup.exe");
+                if (File.Exists(temp))
+                {
+                    try { File.Delete(temp); } catch { }
+                }
+
+                using (WebClient wc = new WebClient())
+                {
+                    try { ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12; } catch { }
+                    wc.Headers.Add("User-Agent", "OTP-Lite-WPF");
+                    wc.DownloadProgressChanged += delegate(object s, DownloadProgressChangedEventArgs args)
+                    {
+                        updateLinkText.Text = "正在下载 " + args.ProgressPercentage + "%";
+                        updateStatus.Text = "正在下载安装包… " + (args.BytesReceived / 1024) + " / " + (args.TotalBytesToReceive / 1024) + " KB";
+                    };
+                    await wc.DownloadFileTaskAsync(new Uri(url), temp);
+                }
+
+                FileInfo fi = new FileInfo(temp);
+                if (!fi.Exists || fi.Length < 500000)
+                    throw new Exception("下载文件不完整，请检查网络后重试。");
+
+                updateLinkText.Text = "下载完成，正在启动安装…";
+                updateStatus.Text = "下载完成，正在启动安装程序…";
+                // /CLOSEAPPLICATIONS 让安装程序先关闭正在运行的本程序，避免占用文件导致升级失败
+                Process.Start(new ProcessStartInfo(temp, "/CLOSEAPPLICATIONS /RESTARTAPPLICATIONS")
+                {
+                    UseShellExecute = true
+                });
+            }
+            catch (Exception ex)
+            {
+                // 下载失败：回退到浏览器打开该直链（浏览器通常有更好的代理/网络配置）
+                updateStatus.Text = "自动下载失败（" + ex.Message + "），已改为在浏览器下载。";
+                try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
+                catch { Msg.Show("无法下载安装包，请手动打开 GitHub Releases 页面下载。", "OTP Lite"); }
+                updateLinkText.Text = oldText;
+            }
+            finally
+            {
+                downloading = false;
+                updateHyperlink.IsEnabled = true;
             }
         }
 
