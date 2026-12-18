@@ -21,14 +21,15 @@ namespace OtpTool
         private string code = "";
         private bool masked;
 
-        // 倒计时环：整圆 + 虚线长度表示剩余比例，刷新时只改一个数字，不再重建 PathGeometry
+        // 倒计时环：几何只建一次，刷新时只改弧线端点（不要改用 StrokeDashArray，
+        // 实测在 WPF 中虚线方式画不出圆弧，会导致倒计时圈完全静止）
         private const double RingSize = 38;
         private const double RingRadius = 15;
         private const double RingThick = 3;
-        private const double RingCircumference = 2 * Math.PI * RingRadius;
         private Ellipse ringTrack;
         private Path ringArc;
-        private double lastDash = -1;
+        private PathFigure arcFig;
+        private ArcSegment arcSeg;
 
         // 头像解码缓存：同一张头像只在首次解码，搜索/重建卡片时直接复用
         private static readonly Dictionary<string, ImageSource> AvatarCache = new Dictionary<string, ImageSource>();
@@ -65,15 +66,25 @@ namespace OtpTool
             Canvas.SetTop(ringTrack, cy - RingRadius);
             ringCanvas.Children.Add(ringTrack);
 
-            // 整圆几何只建一次；旋转 -90° 让起点落在正上方，顺时针画出剩余比例
+            // 几何只建一次；起点在正上方，顺时针画到剩余比例对应的角度
+            arcSeg = new ArcSegment
+            {
+                Size = new Size(RingRadius, RingRadius),
+                SweepDirection = SweepDirection.Clockwise,
+                IsLargeArc = false,
+                Point = PointOn(cx, cy, RingRadius, -90)
+            };
+            arcFig = new PathFigure { StartPoint = PointOn(cx, cy, RingRadius, -90), IsClosed = false };
+            arcFig.Segments.Add(arcSeg);
+            PathGeometry geo = new PathGeometry();
+            geo.Figures.Add(arcFig);
+
             ringArc = new Path
             {
-                Data = new EllipseGeometry(new Point(cx, cy), RingRadius, RingRadius),
+                Data = geo,
                 StrokeThickness = RingThick,
                 StrokeStartLineCap = PenLineCap.Round,
-                StrokeEndLineCap = PenLineCap.Round,
-                StrokeDashArray = new DoubleCollection { 0, RingCircumference + 2 },
-                RenderTransform = new RotateTransform(-90, cx, cy)
+                StrokeEndLineCap = PenLineCap.Round
             };
             ringArc.SetResourceReference(Shape.StrokeProperty, "AccentBrush");
             ringCanvas.Children.Add(ringArc);
@@ -212,15 +223,19 @@ namespace OtpTool
         private void DrawRing(double frac)
         {
             if (frac < 0) frac = 0; if (frac > 1) frac = 1;
-            // 留 1.5px 的缝，避免首尾重合看不见；变化不足 0.15px 就不改，减少重绘
-            double len = frac * (RingCircumference - 1.5);
-            DoubleCollection dash = ringArc.StrokeDashArray;
-            if (dash != null && dash.Count > 0 && Math.Abs(len - lastDash) >= 0.15)
-            {
-                lastDash = len;
-                dash[0] = len;
-            }
-            ringArc.Visibility = len < 1 ? Visibility.Hidden : Visibility.Visible;
+            double sweep = frac * 359.95;          // 留一点缝，避免首尾重合看不见
+            double cx = RingSize / 2, cy = RingSize / 2;
+
+            // 只改端点，不重建图形
+            arcSeg.IsLargeArc = sweep > 180;
+            arcSeg.Point = PointOn(cx, cy, RingRadius, -90 + sweep);
+            ringArc.Visibility = sweep < 0.3 ? Visibility.Hidden : Visibility.Visible;
+        }
+
+        private static Point PointOn(double cx, double cy, double r, double angleDeg)
+        {
+            double a = angleDeg * Math.PI / 180.0;
+            return new Point(cx + r * Math.Cos(a), cy + r * Math.Sin(a));
         }
 
         private static string Group(string s)
