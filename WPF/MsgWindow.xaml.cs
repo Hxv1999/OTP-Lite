@@ -11,6 +11,9 @@ namespace OtpTool
     {
         public MessageBoxResult Result { get; private set; }
 
+        /// <summary>是否由右上角关闭 / Esc 取消（区别于点了左按钮）。</summary>
+        internal bool Dismissed { get; private set; }
+
         private readonly MessageBoxButton buttons;
 
         public MsgWindow(string text, string caption, MessageBoxButton buttons, MessageBoxImage icon)
@@ -88,6 +91,7 @@ namespace OtpTool
             if (e.Key == Key.Escape)
             {
                 e.Handled = true;
+                Dismissed = true;
                 CancelResult();
             }
             else if (e.Key == Key.Enter)
@@ -111,6 +115,7 @@ namespace OtpTool
 
         private void CloseRequested(object sender, EventArgs e)
         {
+            Dismissed = true;
             CancelResult();
         }
 
@@ -184,6 +189,7 @@ namespace OtpTool
                     w.WindowStartupLocation = WindowStartupLocation.CenterScreen;
                 }
                 w.ShowDialog();
+                if (w.Dismissed) return null;   // 关闭 / Esc = 取消，不触发任何下载
                 if (w.Result == MessageBoxResult.Yes) return true;
                 if (w.Result == MessageBoxResult.No) return false;
                 return null;
