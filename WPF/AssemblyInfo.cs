@@ -12,5 +12,5 @@ using System.Windows;
 [assembly: AssemblyCulture("")]
 [assembly: ComVisible(false)]
 [assembly: ThemeInfo(ResourceDictionaryLocation.None, ResourceDictionaryLocation.SourceAssembly)]
-[assembly: AssemblyVersion("0.1.2.6")]
-[assembly: AssemblyFileVersion("0.1.2.6")]
+[assembly: AssemblyVersion("0.1.2.5")]
+[assembly: AssemblyFileVersion("0.1.2.5")]
