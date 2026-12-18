@@ -80,7 +80,7 @@ namespace OtpTool
                 Tag = "v0.1.2.5", Date = "2026-12-18", IsCurrent = true, Ver = new Version(0, 1, 2, 5),
                 Url = ReleasesPage,
                 SetupUrl = "https://github.com/Hxv1999/OTP-Lite/releases/download/v0.1.2.5/OTP-Lite-0.1.2.5-setup.exe",
-                Body = "修复倒计时圆环静止的问题：上一版改用虚线绘制后圆环不再走动，现已恢复正常，倒计时圈随剩余时间平滑变化；「立即下载安装」改为程序内直接下载并启动安装，不再跳转网页。"
+                Body = "修复倒计时圆环静止的问题：上一版改用虚线绘制后圆环不再走动，现已恢复正常，倒计时圈随剩余时间平滑变化；点「立即下载安装」会弹出选择框，可选「软件下载」（程序内下载并自动安装）或「浏览器下载」。"
             });
             list.Add(new UpdateItem {
                 Tag = "v0.1.2.4", Date = "2026-12-16", Ver = new Version(0, 1, 2, 4),
