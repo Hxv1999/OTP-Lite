@@ -25,6 +25,10 @@ namespace OtpTool
         public string Avatar { get; set; }
         // 卡片头像图片（PNG 转 base64，方形小图；有图片时优先显示图片）
         public string AvatarImage { get; set; }
+        // 所属分组（名称去首尾空格；空 = 未分组）
+        public string Group { get; set; }
+        // 置顶显示（置顶账号固定排在列表最上方，不参与分组）
+        public bool Pinned { get; set; }
     }
     public static class Totp
     {
@@ -150,18 +154,56 @@ namespace OtpTool
     }
     public static class Qr
     {
-        static readonly int[] CapM = { 0, 14, 26, 42, 62, 84, 106, 122, 152, 180, 213 };
-        static readonly int[] Ecc = { 0, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26 };
-        static readonly int[] G1B = { 0, 1, 1, 1, 2, 2, 4, 4, 2, 3, 4 };
-        static readonly int[] G1D = { 0, 16, 28, 44, 32, 43, 27, 31, 38, 36, 43 };
-        static readonly int[] G2B = { 0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 1 };
-        static readonly int[] G2D = { 0, 0, 0, 0, 0, 0, 0, 0, 39, 37, 44 };
+        // 二维码版本 1–40（纠错等级 M）参数表，支持任意长度的 otpauth 链接
+        static readonly int[] CapM = { 0,14,26,42,62,84,106,122,152,180,213,251,287,331,362,412,450,504,560,624,666,711,779,857,911,997,1059,1125,1190,1264,1370,1452,1538,1628,1722,1809,1911,1989,2099,2213,2331 };
+        static readonly int[] Ecc = { 0,10,16,26,18,24,16,18,22,22,26,30,22,22,24,24,28,28,26,26,26,26,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28 };
+        static readonly int[] G1B = { 0,1,1,1,2,2,4,4,2,3,4,1,6,8,4,5,7,10,9,3,3,17,17,4,6,8,19,22,3,21,19,2,10,14,14,12,6,29,13,40,18 };
+        static readonly int[] G1D = { 0,16,28,44,32,43,27,31,38,36,43,50,36,37,40,41,45,46,43,44,41,42,46,47,45,47,46,45,45,45,47,46,46,46,46,47,47,46,46,47,47 };
+        static readonly int[] G2B = { 0,0,0,0,0,0,0,0,2,2,1,4,2,1,5,5,3,1,4,11,13,0,0,14,14,13,4,3,23,7,10,29,23,21,23,26,34,14,32,7,31 };
+        static readonly int[] G2D = { 0,0,0,0,0,0,0,0,39,37,44,51,37,38,41,42,46,47,44,45,42,0,0,48,46,48,47,46,46,46,48,47,47,47,47,48,48,47,47,48,48 };
 
         static readonly int[][] Align = new int[][] {
-            null, null,
-            new int[] { 6, 18 }, new int[] { 6, 22 }, new int[] { 6, 26 }, new int[] { 6, 30 },
-            new int[] { 6, 34 }, new int[] { 6, 22, 38 }, new int[] { 6, 24, 42 },
-            new int[] { 6, 26, 46 }, new int[] { 6, 28, 50 }
+            null,
+            null,
+            new int[] { 6, 18 },
+            new int[] { 6, 22 },
+            new int[] { 6, 26 },
+            new int[] { 6, 30 },
+            new int[] { 6, 34 },
+            new int[] { 6, 22, 38 },
+            new int[] { 6, 24, 42 },
+            new int[] { 6, 26, 46 },
+            new int[] { 6, 28, 50 },
+            new int[] { 6, 30, 54 },
+            new int[] { 6, 32, 58 },
+            new int[] { 6, 34, 62 },
+            new int[] { 6, 26, 46, 66 },
+            new int[] { 6, 26, 48, 70 },
+            new int[] { 6, 26, 50, 74 },
+            new int[] { 6, 30, 54, 78 },
+            new int[] { 6, 30, 56, 82 },
+            new int[] { 6, 30, 58, 86 },
+            new int[] { 6, 34, 62, 90 },
+            new int[] { 6, 28, 50, 72, 94 },
+            new int[] { 6, 26, 50, 74, 98 },
+            new int[] { 6, 30, 54, 78, 102 },
+            new int[] { 6, 28, 54, 80, 106 },
+            new int[] { 6, 32, 58, 84, 110 },
+            new int[] { 6, 30, 58, 86, 114 },
+            new int[] { 6, 34, 62, 90, 118 },
+            new int[] { 6, 26, 50, 74, 98, 122 },
+            new int[] { 6, 30, 54, 78, 102, 126 },
+            new int[] { 6, 26, 52, 78, 104, 130 },
+            new int[] { 6, 30, 56, 82, 108, 134 },
+            new int[] { 6, 34, 60, 86, 112, 138 },
+            new int[] { 6, 30, 58, 86, 114, 142 },
+            new int[] { 6, 34, 62, 90, 118, 146 },
+            new int[] { 6, 30, 54, 78, 102, 126, 150 },
+            new int[] { 6, 24, 50, 76, 102, 128, 154 },
+            new int[] { 6, 28, 54, 80, 106, 132, 158 },
+            new int[] { 6, 32, 58, 84, 110, 136, 162 },
+            new int[] { 6, 26, 54, 82, 110, 138, 166 },
+            new int[] { 6, 30, 58, 86, 114, 142, 170 }
         };
 
         static readonly byte[] Exp = new byte[512];
@@ -222,8 +264,8 @@ namespace OtpTool
         {
             byte[] bytes = Encoding.UTF8.GetBytes(text);
             int v = 1;
-            while (v <= 10 && bytes.Length > CapM[v]) v++;
-            if (v > 10) throw new Exception("内容太长，超过二维码容量");
+            while (v <= 40 && bytes.Length > CapM[v]) v++;
+            if (v > 40) throw new Exception("内容太长，超过二维码容量");
 
             int size = 17 + 4 * v;
             int eccLen = Ecc[v], g1b = G1B[v], g1d = G1D[v], g2b = G2B[v], g2d = G2D[v];
@@ -821,11 +863,17 @@ namespace OtpTool
             {
                 byte[] blob = CryptoBox.Encrypt(json, Password);
                 File.WriteAllBytes(f, blob);
-                // 旧明文文件不删除，只改名归档，避免误删；确认密文可用后用户可自行清理
+                // 旧明文文件不删除，只改名归档，避免误删；也避免和 accounts.dat 并存干扰同步端
+                // 确认密文可用后用户可自行清理
                 try
                 {
+                    string plain = Path.Combine(AppCfg.DataDir, "accounts.json");
+                    if (!string.Equals(plain, f, StringComparison.OrdinalIgnoreCase)
+                        && File.Exists(plain) && !File.Exists(plain + ".bak"))
+                        File.Move(plain, plain + ".bak");
                     if (File.Exists(LegacyFile)
                         && !string.Equals(LegacyFile, f, StringComparison.OrdinalIgnoreCase)
+                        && !string.Equals(LegacyFile, plain, StringComparison.OrdinalIgnoreCase)
                         && !File.Exists(LegacyFile + ".bak"))
                         File.Move(LegacyFile, LegacyFile + ".bak");
                 }
@@ -834,6 +882,15 @@ namespace OtpTool
             else
             {
                 File.WriteAllText(f, json, new UTF8Encoding(false));
+                // 关闭加密后旧密文同样改名归档，避免同一目录里 .dat / .json 并存
+                try
+                {
+                    string encf = Path.Combine(AppCfg.DataDir, "accounts.dat");
+                    if (!string.Equals(encf, f, StringComparison.OrdinalIgnoreCase)
+                        && File.Exists(encf) && !File.Exists(encf + ".bak"))
+                        File.Move(encf, encf + ".bak");
+                }
+                catch { }
             }
             CacheSet(f, json);   // 刚写的内容已知，直接入缓存
         }

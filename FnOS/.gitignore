@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+*.log
+*.tmp
+app/server/__pycache__/
+
+*.fpk

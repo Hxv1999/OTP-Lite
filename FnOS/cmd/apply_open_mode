@@ -1,0 +1,39 @@
+#!/bin/bash
+# 固定使用飞牛桌面内嵌窗口（iframe）打开，不再提供打开方式选择。
+set -u
+
+MODE_FILE="${TRIM_PKGETC:-/var/apps/hx-otp-lite/etc}/open_mode"
+UI_CONFIG="${TRIM_APPDEST:-/var/apps/hx-otp-lite/target}/ui/config"
+ERR_LOG="${TRIM_TEMP_LOGFILE:-/tmp/hx-otp-lite-config-error.log}"
+
+rm -f "$MODE_FILE" 2>/dev/null || true
+
+if [ ! -f "$UI_CONFIG" ]; then
+    echo "桌面入口配置不存在：$UI_CONFIG" > "$ERR_LOG"
+    exit 1
+fi
+
+if command -v python3 >/dev/null 2>&1; then
+    python3 - "$UI_CONFIG" <<'PY'
+import json, sys
+path = sys.argv[1]
+try:
+    with open(path, "r", encoding="utf-8") as f:
+        cfg = json.load(f)
+    entry = cfg.get(".url", {}).get("hx-otp-lite.Application")
+    if entry is None:
+        raise KeyError("hx-otp-lite.Application")
+    entry["type"] = "iframe"
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(cfg, f, ensure_ascii=False, indent=2)
+        f.write("\n")
+except Exception as e:
+    sys.stderr.write("apply_open_mode: %s\n" % e)
+    sys.exit(1)
+PY
+    exit $?
+fi
+
+sed -i -E 's/("type"[[:space:]]*:[[:space:]]*")(iframe|url)(")/\1iframe\3/' "$UI_CONFIG"
+exit 0
+

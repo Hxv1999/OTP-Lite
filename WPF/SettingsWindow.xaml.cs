@@ -118,10 +118,11 @@ namespace OtpTool
 
             // 关于页
             aboutIcon.Source = AppIcon.Source;
-            exportHint.Text = AppCfg.Encrypt
+            exportHint.Text = (AppCfg.Encrypt
                 ? "备份 = 原样复制当前数据文件（已加密，仍是密文）；密钥文本是明文 otpauth 链接，注意保管。"
-                : "备份 = 原样复制当前数据文件（明文 JSON）；密钥文本是明文 otpauth 链接，注意保管。";
-            aboutVersion.Text = "版本 " + System.Reflection.Assembly.GetExecutingAssembly().GetName().Version + " · TOTP / RFC 6238 · WPF";
+                : "备份 = 原样复制当前数据文件（明文 JSON）；密钥文本是明文 otpauth 链接，注意保管。")
+                + "\n导入支持 2FAS 备份（.2fas，开启密码保护的会提示输入备份密码解密）/ JSON / 密钥文本。";
+            aboutVersion.Text = "版本 " + UpdateService.DisplayVersion() + " · TOTP / RFC 6238 · WPF";
 
             loading = false;
 
@@ -258,6 +259,32 @@ namespace OtpTool
             d.SelectedPath = AppCfg.DataDir;
             if (d.ShowDialog() != WinForms.DialogResult.OK) return;
             string target = d.SelectedPath;
+            // 飞牛版为了账号隔离，会把数据写在所选共享目录的 users\<账号哈希>\ 子目录里。
+            // 如果用户选的是飞牛同步目录的根（或 users 这一层），且里面恰好只有一个账号子目录，
+            // 自动定位到该子目录，避免两端「选了同一地址」却各写各的文件导致不同步。
+            string autoNote = "";
+            try
+            {
+                bool hasData = File.Exists(Path.Combine(target, "accounts.json"))
+                    || File.Exists(Path.Combine(target, "accounts.dat"));
+                if (!hasData)
+                {
+                    string users = Path.Combine(target, "users");
+                    if (!Directory.Exists(users)
+                        && string.Equals(Path.GetFileName(target.TrimEnd('\\', '/')), "users", StringComparison.OrdinalIgnoreCase))
+                        users = target;   // 用户直接选了 users 这一层
+                    if (Directory.Exists(users))
+                    {
+                        string[] subs = Directory.GetDirectories(users);
+                        if (subs.Length == 1)
+                        {
+                            target = subs[0];
+                            autoNote = "\n\n（已自动定位到飞牛版隔离目录 users\\" + Path.GetFileName(target) + "）";
+                        }
+                    }
+                }
+            }
+            catch { }
             if (string.Equals(target, AppCfg.DataDir, StringComparison.OrdinalIgnoreCase)) return;
             try
             {
@@ -266,11 +293,13 @@ namespace OtpTool
                 foreach (string n in names)
                 {
                     string src = Path.Combine(AppCfg.DataDir, n);
-                    if (File.Exists(src)) File.Copy(src, Path.Combine(target, n), true);
+                    string dst = Path.Combine(target, n);
+                    // 目标目录里已有同步下来的数据文件时不覆盖，避免把飞牛端的数据冲掉
+                    if (File.Exists(src) && !File.Exists(dst)) File.Copy(src, dst, true);
                 }
                 AppCfg.DataDir = target;
                 txtDataDir.Text = target;
-                Msg.Show("数据已迁移到：" + target + "\n\n建议重启程序确认无误。", "OTP Lite");
+                Msg.Show("数据目录已设为：" + target + autoNote + "\n\n建议重启程序确认无误。", "OTP Lite");
             }
             catch (Exception ex) { Msg.Show("迁移失败：" + ex.Message, "OTP Lite"); }
         }
@@ -301,7 +330,7 @@ namespace OtpTool
             {
                 updateStatus.SetResourceReference(TextBlock.ForegroundProperty, "AccentTextBrush");
                 updateStatus.Text = "发现新版本 " + UpdateService.LatestTag
-                    + "（当前 v" + ShortVer(UpdateService.CurrentVersion()) + "）";
+                    + "（当前 v" + UpdateService.DisplayVersion() + "）";
                 string setup = UpdateService.LatestSetupUrl;
                 if (string.IsNullOrEmpty(setup) && UpdateService.Items.Count > 0)
                     setup = UpdateService.Items[0].SetupUrl;   // Items 已按版本降序，首项即最新
@@ -312,17 +341,10 @@ namespace OtpTool
             else
             {
                 updateStatus.SetResourceReference(TextBlock.ForegroundProperty, "SubBrush");
-                updateStatus.Text = "当前已是最新版本（v" + ShortVer(UpdateService.CurrentVersion()) + "）";
+                updateStatus.Text = "当前已是最新版本（v" + UpdateService.DisplayVersion() + "）";
                 updateLink.Visibility = Visibility.Collapsed;
             }
             RenderChangelog();
-        }
-
-        private static string ShortVer(Version v)
-        {
-            string s = v.Major + "." + v.Minor + "." + v.Build;
-            if (v.Revision > 0) s += "." + v.Revision;
-            return s;
         }
 
         private void RenderChangelog()
@@ -470,19 +492,40 @@ namespace OtpTool
             catch (Exception ex) { Msg.Show("打开失败：" + ex.Message, "OTP Lite"); }
         }
 
+        private bool ConfirmWinMode()
+        {
+            return Msg.Show(
+                "「Windows 账户（跟随系统登录）」只在这台电脑上自动解锁：解密密钥受当前 Windows 账户保护，换电脑或换系统账户就打不开。\r\n\r\n" +
+                "这种模式加密的数据无法在飞牛端（NAS）或其他设备上解锁，不能和飞牛端共用同一份加密数据。\r\n\r\n" +
+                "如果要和飞牛端同步，请选「否」，把解锁方式改成「主密码」，并在两端使用同一个主密码。\r\n\r\n确定仍要使用 Windows 账户模式吗？",
+                "OTP Lite", MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes;
+        }
+
         private void ChangePwd_Click(object sender, RoutedEventArgs e)
         {
             if (!AppCfg.Encrypt) { Msg.Show("请先开启数据加密。", "OTP Lite"); return; }
-            PasswordWindow f = new PasswordWindow(true, "修改主密码");
-            if (f.ShowDialog() == true)
+            bool fromWin = AppCfg.Mode == "win" || selMode.SelectedIndex == 1;
+            PasswordWindow f = new PasswordWindow(true, fromWin ? "设置主密码" : "修改主密码");
+            if (f.ShowDialog() != true) return;
+            try
             {
-                try
+                string current = Vault.ReadJson();
+                if (string.IsNullOrEmpty(current)) current = "[]";
+                Vault.Password = f.Password;
+                if (fromWin)
                 {
-                    Vault.WriteJson(Vault.ReadJson());
-                    Msg.Show("主密码已更新。", "OTP Lite");
+                    // 从「Windows 账户」切到「主密码」：用新主密码重新加密数据
+                    AppCfg.Mode = "pwd";
+                    AppCfg.WinBlob = null;
+                    selMode.SelectedIndex = 0;
                 }
-                catch (Exception ex) { Msg.Show("修改失败：" + ex.Message, "OTP Lite"); }
+                Vault.WriteJson(current);
+                AppCfg.Save();
+                Msg.Show(fromWin
+                    ? "已设置主密码并改用主密码解锁。飞牛端输入同一个主密码即可解锁这份数据。"
+                    : "主密码已更新。飞牛端如已记住旧主密码，请锁定后用新主密码重新解锁。", "OTP Lite");
             }
+            catch (Exception ex) { Msg.Show("修改失败：" + ex.Message, "OTP Lite"); }
         }
 
         private void Apply_Click(object sender, RoutedEventArgs e)
@@ -498,40 +541,82 @@ namespace OtpTool
             }
             AppCfg.SyncOnStart = chkAutoPull.IsChecked == true;
             AppCfg.MinToTray = chkTray.IsChecked == true;
-            AppCfg.Mode = selMode.SelectedIndex == 1 ? "win" : "pwd";
 
-            // 加密开关变化处理
+            // 加密开关 / 解锁方式变化：
+            // 只要密码或解锁方式变了，就必须用新密码把现有数据重新加密一遍，
+            // 否则数据还是旧密钥加密的，下次启动会要求一个用户不知道的密码。
             bool wantEncrypt = chkEncrypt.IsChecked == true;
-            if (wantEncrypt != AppCfg.Encrypt)
+            string oldMode = AppCfg.Mode;
+            bool oldEncrypt = AppCfg.Encrypt;
+            string newMode = selMode.SelectedIndex == 1 ? "win" : "pwd";
+            string newPassword = null;
+            string newWinBlob = AppCfg.WinBlob;
+            bool reencrypt = false;
+
+            if (wantEncrypt)
             {
-                if (wantEncrypt)
+                if (!oldEncrypt)
                 {
-                    if (selMode.SelectedIndex == 1)
+                    // 明文 → 加密
+                    if (newMode == "win")
                     {
-                        AppCfg.WinBlob = CryptoBox.Protect(CryptoBox.RandomPassword());
-                        Vault.Password = CryptoBox.Unprotect(AppCfg.WinBlob);
+                        if (!ConfirmWinMode()) return;
+                        newWinBlob = CryptoBox.Protect(CryptoBox.RandomPassword());
+                        newPassword = CryptoBox.Unprotect(newWinBlob);
                     }
                     else
                     {
                         PasswordWindow pw = new PasswordWindow(true, "设置主密码");
                         if (pw.ShowDialog() != true) return;
-                        Vault.Password = pw.Password;
+                        newPassword = pw.Password;
+                        newWinBlob = null;
                     }
+                    reencrypt = true;
                 }
-                AppCfg.Encrypt = wantEncrypt;
+                else if (newMode != oldMode)
+                {
+                    if (newMode == "pwd")
+                    {
+                        // Windows 账户 → 主密码：请用户设置一个飞牛端也能用的主密码
+                        PasswordWindow pw = new PasswordWindow(true, "设置主密码");
+                        if (pw.ShowDialog() != true) return;
+                        newPassword = pw.Password;
+                        newWinBlob = null;
+                    }
+                    else
+                    {
+                        if (!ConfirmWinMode()) return;
+                        newWinBlob = CryptoBox.Protect(CryptoBox.RandomPassword());
+                        newPassword = CryptoBox.Unprotect(newWinBlob);
+                    }
+                    reencrypt = true;
+                }
+                else if (newMode == "win" && string.IsNullOrEmpty(AppCfg.WinBlob))
+                {
+                    newWinBlob = CryptoBox.Protect(CryptoBox.RandomPassword());
+                    newPassword = CryptoBox.Unprotect(newWinBlob);
+                    reencrypt = true;
+                }
+            }
+
+            if (reencrypt || wantEncrypt != oldEncrypt)
+            {
                 try
                 {
-                    // 还没有数据文件时 ReadJson 返回 null，加密不能处理 null，用空数组兜底
+                    // 先用旧密码解出明文，再按新的加密方式 / 新密码写回
                     string current = Vault.ReadJson();
                     if (string.IsNullOrEmpty(current)) current = "[]";
+                    AppCfg.Encrypt = wantEncrypt;
+                    AppCfg.Mode = newMode;
+                    AppCfg.WinBlob = newWinBlob;
+                    Vault.Password = wantEncrypt ? newPassword : null;
                     Vault.WriteJson(current);
                 }
                 catch (Exception ex) { Msg.Show("切换加密失败：" + ex.Message, "OTP Lite"); return; }
             }
-            else if (AppCfg.Encrypt && AppCfg.Mode == "win" && string.IsNullOrEmpty(AppCfg.WinBlob))
+            else
             {
-                AppCfg.WinBlob = CryptoBox.Protect(CryptoBox.RandomPassword());
-                Vault.Password = CryptoBox.Unprotect(AppCfg.WinBlob);
+                AppCfg.Mode = newMode;
             }
 
             AppCfg.Save();

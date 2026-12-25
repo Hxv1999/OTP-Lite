@@ -25,6 +25,7 @@
             <GradientStop Color="#FFFF0000" Offset="1"/>
         </LinearGradientBrush>
         <Style x:Key="PresetSwatch" TargetType="Button">
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
             <Setter Property="Width" Value="28"/>
             <Setter Property="Height" Value="28"/>
             <Setter Property="Margin" Value="0,0,8,8"/>

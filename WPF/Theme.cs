@@ -24,6 +24,12 @@ namespace OtpTool
         public static float ScaleOverride = 0f;    // 0 = 跟随系统
         public static float U = 1f;                // 手动缩放系数
         public static bool Acrylic;                // 窗口材质：true = Win11 亚克力模糊
+        // 主界面里已收起的分组（键："g:" + 小写分组名），存到 ui.json
+        public static List<string> CollapsedGroups = new List<string>();
+        // 主窗口尺寸记忆（0 = 没有记录，用默认 540×620）；WinMax 记录关闭时是否最大化
+        public static double WinW = 0;
+        public static double WinH = 0;
+        public static bool WinMax;
 
         /// <summary>实际生效的材质：选了亚克力、且系统「透明效果」没关。关掉透明时半透明会漏底，按默认不透明画</summary>
         public static bool EffectiveAcrylic { get { return Acrylic && Ui.TransparencyEnabled; } }
@@ -321,6 +327,8 @@ namespace OtpTool
         public static void Load()
         {
             Mode = "light"; AccentHex = ""; FontName = ""; ScaleOverride = 0f; Acrylic = false;
+            CollapsedGroups = new List<string>();
+            WinW = 0; WinH = 0; WinMax = false;
             try
             {
                 if (File.Exists(UiPath))
@@ -340,6 +348,19 @@ namespace OtpTool
                             if (s >= 0.8 && s <= 3.0) ScaleOverride = (float)s;
                         }
                         if (d.TryGetValue("acrylic", out v) && v != null) Acrylic = Convert.ToBoolean(v);
+                        if (d.TryGetValue("winW", out v) && v != null) { try { WinW = Convert.ToDouble(v); } catch { WinW = 0; } }
+                        if (d.TryGetValue("winH", out v) && v != null) { try { WinH = Convert.ToDouble(v); } catch { WinH = 0; } }
+                        if (d.TryGetValue("winMax", out v) && v != null) { try { WinMax = Convert.ToBoolean(v); } catch { WinMax = false; } }
+                        if (d.TryGetValue("collapsedGroups", out v) && v != null)
+                        {
+                            System.Collections.IEnumerable arr = v as System.Collections.IEnumerable;
+                            if (arr != null && !(v is string))
+                                foreach (object o in arr)
+                                {
+                                    string k = Convert.ToString(o);
+                                    if (!string.IsNullOrEmpty(k) && !CollapsedGroups.Contains(k)) CollapsedGroups.Add(k);
+                                }
+                        }
                     }
                 }
             }
@@ -367,6 +388,9 @@ namespace OtpTool
                 d["accent"] = HexOf(AccentHex);
                 d["font"] = FontName == null ? "" : FontName;
                 d["acrylic"] = Acrylic;
+                d["collapsedGroups"] = new List<string>(CollapsedGroups);
+                if (WinW > 0 && WinH > 0) { d["winW"] = WinW; d["winH"] = WinH; }
+                d["winMax"] = WinMax;
                 File.WriteAllText(UiPath, js.Serialize(d), new UTF8Encoding(false));
             }
             catch { }

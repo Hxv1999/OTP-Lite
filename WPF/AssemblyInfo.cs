@@ -12,5 +12,7 @@ using System.Windows;
 [assembly: AssemblyCulture("")]
 [assembly: ComVisible(false)]
 [assembly: ThemeInfo(ResourceDictionaryLocation.None, ResourceDictionaryLocation.SourceAssembly)]
-[assembly: AssemblyVersion("0.1.2.5")]
-[assembly: AssemblyFileVersion("0.1.2.5")]
+[assembly: AssemblyVersion("0.1.2.11")]
+[assembly: AssemblyFileVersion("0.1.2.11")]
+// 对外显示的版本号与飞牛端统一为 x.y.z-N（AssemblyVersion 受 .NET 限制只能是四段数字）
+[assembly: AssemblyInformationalVersion("0.1.2-11")]

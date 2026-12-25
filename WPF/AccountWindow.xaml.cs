@@ -1,9 +1,11 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
 using System.Linq;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Media.Imaging;
 using WinForms = System.Windows.Forms;
 
@@ -15,7 +17,7 @@ namespace OtpTool
         private readonly Account source;
         private string avatarImage;
 
-        public AccountWindow(Account a)
+        public AccountWindow(Account a, IEnumerable<string> groups = null)
         {
             InitializeComponent();
             source = a;
@@ -27,6 +29,7 @@ namespace OtpTool
             cbAlgo.ItemsSource = algos;
             cbDigits.ItemsSource = digits;
             cbPeriod.ItemsSource = periods;
+            BuildGroupChips(groups);
 
             if (a != null)
             {
@@ -36,6 +39,8 @@ namespace OtpTool
                 txtSecret.Text = a.Secret ?? "";
                 txtNote.Text = a.Note ?? "";
                 txtAvatar.Text = a.Avatar ?? "";
+                txtGroup.Text = (a.Group ?? "").Trim();
+                chkPinned.IsChecked = a.Pinned;
                 avatarImage = a.AvatarImage;
                 cbAlgo.SelectedItem = NormalizeAlgo(a.Algo);
                 cbDigits.SelectedItem = (a.Digits == 8 ? "8" : "6");
@@ -50,6 +55,37 @@ namespace OtpTool
                 cbDigits.SelectedItem = "6";
                 cbPeriod.SelectedItem = "30";
             }
+        }
+
+        /// <summary>把已有分组做成快捷小按钮，点一下直接填入分组输入框（也可以手输新分组名）</summary>
+        private void BuildGroupChips(IEnumerable<string> groups)
+        {
+            if (groupChips == null) return;
+            groupChips.Children.Clear();
+            List<string> list = new List<string>();
+            if (groups != null)
+                foreach (string g in groups)
+                {
+                    string t = (g ?? "").Trim();
+                    if (t.Length > 0 && !list.Any(x => string.Equals(x, t, StringComparison.OrdinalIgnoreCase))) list.Add(t);
+                }
+            foreach (string g in list)
+            {
+                string name = g;
+                Button b = new Button
+                {
+                    Content = name,
+                    Style = (Style)FindResource("SoftBtn"),
+                    Height = 24,
+                    FontSize = 10.5,
+                    Padding = new Thickness(10, 0, 10, 0),
+                    Margin = new Thickness(0, 0, 6, 6),
+                    ToolTip = "使用分组「" + name + "」"
+                };
+                b.Click += delegate { txtGroup.Text = name; txtGroup.CaretIndex = name.Length; };
+                groupChips.Children.Add(b);
+            }
+            groupChips.Visibility = list.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         }
 
         private static string NormalizeAlgo(string a)
@@ -167,7 +203,9 @@ namespace OtpTool
                 Period = int.Parse((string)cbPeriod.SelectedItem),
                 Note = txtNote.Text.Trim(),
                 Avatar = txtAvatar.Text.Trim(),
-                AvatarImage = avatarImage
+                AvatarImage = avatarImage,
+                Group = (txtGroup.Text ?? "").Trim(),
+                Pinned = chkPinned.IsChecked == true
             };
             DialogResult = true;
             Close();

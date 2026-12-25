@@ -35,6 +35,11 @@
         <!-- 二维码小图标（15×15 网格：三个定位角 + 若干数据点，偶数填充规则出镂空方框） -->
         <StreamGeometry x:Key="QrIcon">F0 M0,0 H7 V7 H0 Z M1,1 H6 V6 H1 Z M2,2 H5 V5 H2 Z M8,0 H15 V7 H8 Z M9,1 H14 V6 H9 Z M10,2 H13 V5 H10 Z M0,8 H7 V15 H0 Z M1,9 H6 V14 H1 Z M2,10 H5 V13 H2 Z M8,8 H10 V10 H8 Z M11,8 H13 V9 H11 Z M13,10 H15 V12 H13 Z M9,11 H11 V13 H9 Z M12,10 H13 V11 H12 Z M11,12 H13 V14 H11 Z M8,13 H10 V15 H8 Z M13,13 H15 V15 H13 Z</StreamGeometry>
 
+        <!-- 全局去掉 WPF 默认的键盘焦点虚线框（设置导航项、更新日志文本区、按钮、输入框等任何控件都不再出现黑色虚框） -->
+        <Style x:Key="{x:Static SystemParameters.FocusVisualStyleKey}" TargetType="Control">
+            <Setter Property="Template" Value="{x:Null}"/>
+        </Style>
+
         <!-- 圆角卡片 -->
         <Style x:Key="CardBorder" TargetType="Border">
             <Setter Property="Background" Value="{DynamicResource CardBrush}"/>
@@ -51,15 +56,28 @@
         </Style>
         <Style TargetType="Button">
             <Setter Property="FontFamily" Value="{DynamicResource AppFont}"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
         </Style>
         <Style TargetType="TextBox">
             <Setter Property="FontFamily" Value="{DynamicResource AppFont}"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
         </Style>
         <Style TargetType="PasswordBox">
             <Setter Property="FontFamily" Value="{DynamicResource AppFont}"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
         </Style>
         <Style TargetType="ComboBox">
             <Setter Property="FontFamily" Value="{DynamicResource AppFont}"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        </Style>
+        <Style TargetType="CheckBox">
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        </Style>
+        <Style TargetType="RadioButton">
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        </Style>
+        <Style TargetType="ScrollViewer">
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
         </Style>
       </ResourceDictionary>
     </Application.Resources>

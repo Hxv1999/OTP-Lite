@@ -15,6 +15,7 @@ namespace OtpTool
         public event EventHandler<Account> EditRequested;
         public event EventHandler<Account> DeleteRequested;
         public event EventHandler<Account> QrRequested;
+        public event EventHandler<Account> PinRequested;
 
         private static readonly DateTime Epoch = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
@@ -97,6 +98,12 @@ namespace OtpTool
             badgeText.Text = (a.Algo ?? "SHA-1") + " · " + a.Digits + "位 · " + a.Period + "s";
             noteText.Text = string.IsNullOrEmpty(a.Note) ? "" : a.Note;
             noteText.Visibility = string.IsNullOrEmpty(a.Note) ? Visibility.Collapsed : Visibility.Visible;
+            // 置顶状态：图标换成取消置顶样式 + 强调色，卡片边框也跟着高亮
+            bool pinned = a.Pinned;
+            pinIcon.Text = pinned ? "\uE77A" : "\uE718";
+            pinIcon.SetResourceReference(TextBlock.ForegroundProperty, pinned ? "AccentTextBrush" : "SubBrush");
+            pinBtn.ToolTip = pinned ? "取消置顶" : "置顶显示";
+            cardBorder.SetResourceReference(Border.BorderBrushProperty, pinned ? "AccentBrush" : "BorderBrush");
             RenderAvatar();
             lastSlot = long.MinValue;
             Update(DateTime.UtcNow);
@@ -257,5 +264,6 @@ namespace OtpTool
         private void Edit_Click(object sender, RoutedEventArgs e) { if (Acc != null) EditRequested?.Invoke(this, Acc); }
         private void Delete_Click(object sender, RoutedEventArgs e) { if (Acc != null) DeleteRequested?.Invoke(this, Acc); }
         private void Qr_Click(object sender, RoutedEventArgs e) { if (Acc != null) QrRequested?.Invoke(this, Acc); }
+        private void Pin_Click(object sender, RoutedEventArgs e) { if (Acc != null) PinRequested?.Invoke(this, Acc); }
     }
 }

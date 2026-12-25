@@ -5,6 +5,7 @@
              MouseLeftButtonUp="Card_Click">
     <UserControl.Resources>
         <Style x:Key="MiniBtn" TargetType="Button">
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
             <Setter Property="Width" Value="26"/>
             <Setter Property="Height" Value="26"/>
             <Setter Property="Background" Value="Transparent"/>
@@ -62,6 +63,9 @@
                                HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="SemiBold"/>
                 </Grid>
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="pinBtn" Style="{StaticResource MiniBtn}" Click="Pin_Click" ToolTip="置顶显示">
+                        <TextBlock x:Name="pinIcon" Text="&#xE718;" FontFamily="{StaticResource IconFont}" FontSize="12"/>
+                    </Button>
                     <Button Style="{StaticResource MiniBtn}" Click="Qr_Click" ToolTip="二维码">
                         <Path Data="{StaticResource QrIcon}" Fill="{DynamicResource SubBrush}" Width="16" Height="16" Stretch="Uniform"/>
                     </Button>

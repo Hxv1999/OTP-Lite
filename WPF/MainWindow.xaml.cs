@@ -4,12 +4,14 @@ using System.Collections.ObjectModel;
 using System.Drawing.Imaging;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using System.Windows.Shell;
 using System.Windows.Threading;
@@ -22,6 +24,9 @@ namespace OtpTool
     {
         private ObservableCollection<Account> accounts = new ObservableCollection<Account>();
         private List<OtpCard> cards = new List<OtpCard>();
+        // 卡片复用池：同一个账号对象始终复用同一张卡片（收起分组/搜索时只是从界面上摘下来）
+        private Dictionary<Account, OtpCard> cardPool = new Dictionary<Account, OtpCard>();
+        private const string UngroupedName = "未分组";
         private DispatcherTimer clock;
         private WinForms.NotifyIcon tray;
         private bool quitting;
@@ -33,9 +38,11 @@ namespace OtpTool
         public MainWindow()
         {
             InitializeComponent();
+            ApplySavedWindowSize();
             SourceInitialized += MainWindow_SourceInitialized;
             Loaded += MainWindow_Loaded;
             Closing += MainWindow_Closing;
+            SizeChanged += MainWindow_SizeChanged;
 
             ApplyTheme();
             SetupWindowChrome();
@@ -45,6 +52,53 @@ namespace OtpTool
             LoadAccounts();
             Rebuild();
         }
+
+        #region 窗口尺寸记忆
+        private DispatcherTimer sizeSaveTimer;
+
+        /// <summary>启动时套用上次关闭时的窗口尺寸（0 / 过小则保持 XAML 默认 540×620）</summary>
+        private void ApplySavedWindowSize()
+        {
+            double w = Theme.WinW, h = Theme.WinH;
+            if (w < MinWidth || h < MinHeight) { w = Width; h = Height; }
+            // 超过当前屏幕工作区时收回到屏幕内（例如上次在更大的显示器上用过大尺寸）
+            Rect wa = SystemParameters.WorkArea;
+            if (wa.Width > 0 && w > wa.Width) w = Math.Max(MinWidth, Math.Floor(wa.Width * 0.92));
+            if (wa.Height > 0 && h > wa.Height) h = Math.Max(MinHeight, Math.Floor(wa.Height * 0.92));
+            Width = w;
+            Height = h;
+        }
+
+        /// <summary>记住当前窗口尺寸与最大化状态（最大化 / 最小化时取还原后的尺寸写入 ui.json）</summary>
+        private void SaveWindowSize()
+        {
+            try
+            {
+                Rect b = RestoreBounds;
+                if (!b.IsEmpty && b.Width >= MinWidth && b.Height >= MinHeight)
+                {
+                    Theme.WinW = Math.Round(b.Width);
+                    Theme.WinH = Math.Round(b.Height);
+                }
+                Theme.WinMax = WindowState == WindowState.Maximized;
+                Theme.Save();
+            }
+            catch { }
+        }
+
+        // 拖动改尺寸时防抖保存，停手 500ms 后落盘一次，不会边拖边写
+        private void MainWindow_SizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            if (!IsLoaded) return;
+            if (sizeSaveTimer == null)
+            {
+                sizeSaveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+                sizeSaveTimer.Tick += delegate { sizeSaveTimer.Stop(); SaveWindowSize(); };
+            }
+            sizeSaveTimer.Stop();
+            sizeSaveTimer.Start();
+        }
+        #endregion
 
         #region 窗口与原生动画
         private void SetupWindowChrome()
@@ -68,11 +122,14 @@ namespace OtpTool
 
         private void MainWindow_Loaded(object sender, RoutedEventArgs e)
         {
+            // 上次关闭时是最大化，这次也最大化打开（还原尺寸已在构造函数里套用）
+            if (Theme.WinMax && WindowState == WindowState.Normal) WindowState = WindowState.Maximized;
             SearchBox.Focus();
         }
 
         private void MainWindow_Closing(object sender, System.ComponentModel.CancelEventArgs e)
         {
+            SaveWindowSize();
             if (quitting) return;
             if (AppCfg.MinToTray)
             {
@@ -191,6 +248,7 @@ namespace OtpTool
 
         public void QuitApp()
         {
+            SaveWindowSize();
             quitting = true;
             if (tray != null) { tray.Visible = false; tray.Dispose(); }
             Application.Current.Shutdown();
@@ -236,61 +294,385 @@ namespace OtpTool
             c.EditRequested += delegate(object s, Account acc) { EditAccount(acc); };
             c.DeleteRequested += delegate(object s, Account acc) { DeleteAccount(acc); };
             c.QrRequested += delegate(object s, Account acc) { ShowQr(acc); };
+            c.PinRequested += delegate(object s, Account acc) { TogglePin(acc); };
             return c;
+        }
+
+        /// <summary>取账号对应的卡片：没有就新建，账号对象换了（编辑后）就刷新内容</summary>
+        private OtpCard GetCard(Account a)
+        {
+            OtpCard c;
+            if (!cardPool.TryGetValue(a, out c))
+            {
+                c = CreateCard(a);
+                cardPool[a] = c;
+            }
+            else if (!ReferenceEquals(c.Acc, a))
+            {
+                c.Set(a);
+            }
+            c.SetMasked(masked);
+            c.Update(DateTime.UtcNow);   // 收起期间没跟时钟，展开时先补一帧避免旧验证码闪一下
+            return c;
+        }
+
+        private static string GroupKey(string groupName)
+        {
+            return "g:" + (groupName ?? "").Trim().ToLowerInvariant();
+        }
+
+        /// <summary>当前所有账号里出现过的具名分组（保留首次出现的写法，忽略大小写去重）</summary>
+        private List<string> ExistingGroupNames()
+        {
+            List<string> list = new List<string>();
+            HashSet<string> seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (Account a in accounts)
+            {
+                string g = (a.Group ?? "").Trim();
+                if (g.Length > 0 && seen.Add(g)) list.Add(g);
+            }
+            return list;
+        }
+
+        /// <summary>分组标题栏：折叠箭头 + 分组名 + 数量胶囊</summary>
+        private Button BuildGroupHeader(string key, string title, int count, bool collapsed, bool searching)
+        {
+            StackPanel sp = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+
+            TextBlock chev = new TextBlock
+            {
+                Text = collapsed ? "\uE76C" : "\uE70D",      // ChevronRight / ChevronDown
+                FontFamily = (FontFamily)FindResource("IconFont"),
+                FontSize = 10,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, 1, 7, 0)
+            };
+            chev.SetResourceReference(TextBlock.ForegroundProperty, "SubBrush");
+            sp.Children.Add(chev);
+
+            TextBlock name = new TextBlock
+            {
+                Text = title,
+                FontSize = 12,
+                FontWeight = FontWeights.SemiBold,
+                VerticalAlignment = VerticalAlignment.Center,
+                TextTrimming = TextTrimming.CharacterEllipsis
+            };
+            name.SetResourceReference(TextBlock.ForegroundProperty, "SubBrush");
+            sp.Children.Add(name);
+
+            Border pill = new Border
+            {
+                CornerRadius = new CornerRadius(8),
+                Padding = new Thickness(7, 1, 7, 2),
+                Margin = new Thickness(8, 0, 0, 0),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            pill.SetResourceReference(Border.BackgroundProperty, "NavSelBrush");
+            TextBlock cnt = new TextBlock { Text = count.ToString(), FontSize = 10.5, FontWeight = FontWeights.SemiBold };
+            cnt.SetResourceReference(TextBlock.ForegroundProperty, "AccentTextBrush");
+            pill.Child = cnt;
+            sp.Children.Add(pill);
+
+            Button btn = new Button
+            {
+                Style = (Style)FindResource("GroupHeaderBtn"),
+                Content = sp,
+                ToolTip = searching ? "搜索时自动展开全部分组" : (collapsed ? "点击展开分组" : "点击收起分组")
+            };
+            // 搜索时强制展开，不响应折叠点击，避免改了收起状态却看不出效果
+            if (!searching)
+            {
+                btn.Tag = key;
+                btn.Click += GroupHeader_Click;
+            }
+            return btn;
+        }
+
+        private void GroupHeader_Click(object sender, RoutedEventArgs e)
+        {
+            Button b = sender as Button;
+            string key = b == null ? null : b.Tag as string;
+            if (string.IsNullOrEmpty(key)) return;
+            if (animatingGroupKey == key) return;      // 同一组动画进行中忽略连点
+            FinishGroupAnimation();                    // 其他组若还在动画，先立即收尾
+            bool collapse = !Theme.CollapsedGroups.Contains(key);
+            if (collapse) Theme.CollapsedGroups.Add(key);
+            else Theme.CollapsedGroups.Remove(key);
+            Theme.Save();
+            UpdateGroupHeaderState(b, collapse);
+            if (collapse) AnimateCollapseGroup(b, key);
+            else AnimateExpandGroup(b, key);
+        }
+
+        // ==================== 分组展开 / 收起动画 ====================
+        private const int GroupAnimMs = 200;
+        private DispatcherTimer groupAnimTimer;
+        private string animatingGroupKey;
+        private bool animatingCollapse;
+        private List<OtpCard> animatingCards = new List<OtpCard>();
+
+        private void UpdateGroupHeaderState(Button header, bool collapsed)
+        {
+            StackPanel sp = header.Content as StackPanel;
+            if (sp != null && sp.Children.Count > 0)
+            {
+                TextBlock chev = sp.Children[0] as TextBlock;
+                if (chev != null) chev.Text = collapsed ? "\uE76C" : "\uE70D";
+            }
+            header.ToolTip = collapsed ? "点击展开分组" : "点击收起分组";
+        }
+
+        /// <summary>该分组 key 下应显示的账号（置顶在前，其余保持原顺序，与 Rebuild 的分桶/排序一致）</summary>
+        private List<Account> AccountsInGroup(string key)
+        {
+            bool ungrouped = string.Equals(key, GroupKey(UngroupedName), StringComparison.OrdinalIgnoreCase);
+            List<Account> res = new List<Account>();
+            foreach (Account a in accounts)
+            {
+                string g = (a.Group ?? "").Trim();
+                if (g.Length == 0) { if (ungrouped) res.Add(a); }
+                else if (string.Equals(GroupKey(g), key, StringComparison.OrdinalIgnoreCase)) res.Add(a);
+            }
+            return res.OrderByDescending(x => x.Pinned).ToList();
+        }
+
+        private void StartGroupAnimTimer()
+        {
+            if (groupAnimTimer == null)
+            {
+                groupAnimTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(GroupAnimMs + 25) };
+                groupAnimTimer.Tick += delegate { FinishGroupAnimation(); };
+            }
+            groupAnimTimer.Stop();
+            groupAnimTimer.Start();
+        }
+
+        /// <summary>结束当前分组动画：收起动画把卡片彻底摘掉，展开动画把临时动画值还原成正常布局</summary>
+        private void FinishGroupAnimation()
+        {
+            if (groupAnimTimer != null) { groupAnimTimer.Stop(); groupAnimTimer = null; }
+            if (string.IsNullOrEmpty(animatingGroupKey)) return;
+            foreach (OtpCard c in animatingCards)
+            {
+                c.BeginAnimation(OpacityProperty, null);
+                c.BeginAnimation(HeightProperty, null);
+                c.BeginAnimation(MarginProperty, null);
+                if (animatingCollapse)
+                {
+                    if (c.Parent == CardList) CardList.Children.Remove(c);
+                    cards.Remove(c);
+                }
+            }
+            animatingGroupKey = null;
+            animatingCollapse = false;
+            animatingCards.Clear();
+        }
+
+        private void AnimateCollapseGroup(Button header, string key)
+        {
+            int idx = CardList.Children.IndexOf(header);
+            if (idx < 0) return;
+            List<OtpCard> groupCards = new List<OtpCard>();
+            for (int i = idx + 1; i < CardList.Children.Count; i++)
+            {
+                OtpCard card = CardList.Children[i] as OtpCard;
+                if (card == null) break;   // 遇到下一个分组标题就停
+                groupCards.Add(card);
+            }
+            if (groupCards.Count == 0) return;
+
+            animatingGroupKey = key;
+            animatingCollapse = true;
+            animatingCards = groupCards;
+            Duration dur = new Duration(TimeSpan.FromMilliseconds(GroupAnimMs));
+            CubicEase ease = new CubicEase { EasingMode = EasingMode.EaseInOut };
+            foreach (OtpCard c in groupCards)
+            {
+                double fromH = c.ActualHeight > 0 ? c.ActualHeight : (double.IsNaN(c.Height) ? 76 : c.Height);
+                Thickness m = c.Margin;
+                c.BeginAnimation(HeightProperty, new DoubleAnimation(fromH, 0, dur)
+                {
+                    EasingFunction = ease, FillBehavior = FillBehavior.HoldEnd
+                });
+                c.BeginAnimation(OpacityProperty, new DoubleAnimation(1, 0, dur)
+                {
+                    EasingFunction = ease, FillBehavior = FillBehavior.HoldEnd
+                });
+                c.BeginAnimation(MarginProperty, new ThicknessAnimation(m, new Thickness(m.Left, m.Top, m.Right, 0), dur)
+                {
+                    EasingFunction = ease, FillBehavior = FillBehavior.HoldEnd
+                });
+            }
+            StartGroupAnimTimer();
+        }
+
+        private void AnimateExpandGroup(Button header, string key)
+        {
+            int idx = CardList.Children.IndexOf(header);
+            if (idx < 0) return;
+            List<Account> list = AccountsInGroup(key);
+            if (list.Count == 0) return;
+
+            animatingGroupKey = key;
+            animatingCollapse = false;
+            animatingCards = new List<OtpCard>();
+            Duration dur = new Duration(TimeSpan.FromMilliseconds(GroupAnimMs));
+            CubicEase ease = new CubicEase { EasingMode = EasingMode.EaseInOut };
+            int insertAt = idx + 1;
+            foreach (Account a in list)
+            {
+                OtpCard c = GetCard(a);
+                if (c.Parent != null) continue;
+                CardList.Children.Insert(insertAt++, c);
+                cards.Add(c);
+                animatingCards.Add(c);
+                double toH = (double.IsNaN(c.Height) || c.Height <= 0) ? 76 : c.Height;
+                Thickness m = c.Margin;
+                c.BeginAnimation(HeightProperty, new DoubleAnimation(0, toH, dur)
+                {
+                    EasingFunction = ease, FillBehavior = FillBehavior.HoldEnd
+                });
+                c.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, dur)
+                {
+                    EasingFunction = ease, FillBehavior = FillBehavior.HoldEnd
+                });
+                c.BeginAnimation(MarginProperty, new ThicknessAnimation(new Thickness(m.Left, m.Top, m.Right, 0), m, dur)
+                {
+                    EasingFunction = ease, FillBehavior = FillBehavior.HoldEnd
+                });
+            }
+            if (animatingCards.Count > 0) StartGroupAnimTimer();
+            else { animatingGroupKey = null; }
+        }
+
+        /// <summary>把一组账号的卡片挂到列表里（复用的卡片先确保不在别的父容器里）</summary>
+        private void AddCards(IEnumerable<Account> list)
+        {
+            foreach (Account a in list)
+            {
+                OtpCard c = GetCard(a);
+                if (c.Parent != null) continue;
+                CardList.Children.Add(c);
+                cards.Add(c);
+            }
         }
 
         private void Rebuild()
         {
+            FinishGroupAnimation();
             string q = SearchBox.Text == null ? "" : SearchBox.Text.Trim().ToLowerInvariant();
-            var shownList = new List<Account>();
+            bool searching = q.Length > 0;
+            List<Account> shownList = new List<Account>();
             foreach (Account a in accounts)
             {
-                if (q.Length > 0)
+                if (searching)
                 {
-                    string hay = ((a.Name ?? "") + " " + (a.Note ?? "")).ToLowerInvariant();
+                    string hay = ((a.Name ?? "") + " " + (a.Note ?? "") + " " + (a.Group ?? "")).ToLowerInvariant();
                     if (hay.IndexOf(q) < 0) continue;
                 }
                 shownList.Add(a);
             }
 
-            // 复用已有卡片：只更新账号真的变了的，头像不再重复解码，控件也不反复重建
-            int common = Math.Min(cards.Count, shownList.Count);
-            for (int i = 0; i < common; i++)
+            // 清理已删除 / 被替换账号留下的卡片
+            List<Account> stale = null;
+            foreach (Account k in cardPool.Keys)
+                if (!accounts.Contains(k)) { if (stale == null) stale = new List<Account>(); stale.Add(k); }
+            if (stale != null) foreach (Account k in stale) cardPool.Remove(k);
+
+            // 分桶：具名分组（按首次出现顺序）+ 未分组；置顶不单独成组，只在各自分组内部排到最前
+            bool anyNamed = false;
+            foreach (Account a in accounts)
+                if (((a.Group ?? "").Trim()).Length > 0) { anyNamed = true; break; }
+            List<Account> ungrouped = new List<Account>();
+            List<string> groupOrder = new List<string>();
+            Dictionary<string, List<Account>> buckets = new Dictionary<string, List<Account>>(StringComparer.OrdinalIgnoreCase);
+            foreach (Account a in shownList)
             {
-                OtpCard c = cards[i];
-                if (!ReferenceEquals(c.Acc, shownList[i]))
+                string g = (a.Group ?? "").Trim();
+                if (g.Length == 0) { ungrouped.Add(a); continue; }
+                List<Account> bucket;
+                if (!buckets.TryGetValue(g, out bucket))
                 {
-                    c.Set(shownList[i]);
-                    c.SetMasked(masked);
+                    bucket = new List<Account>();
+                    buckets[g] = bucket;
+                    groupOrder.Add(g);
+                }
+                bucket.Add(a);
+            }
+            // 组内排序：置顶的排最前，其余保持原有先后（OrderByDescending 是稳定排序，不会打乱未置顶账号的顺序）
+            foreach (string g in groupOrder) buckets[g] = buckets[g].OrderByDescending(x => x.Pinned).ToList();
+            ungrouped = ungrouped.OrderByDescending(x => x.Pinned).ToList();
+
+            // 先整体摘下来再按新顺序挂回去（卡片实例复用，不重建、不重新解码头像）
+            CardList.Children.Clear();
+            cards.Clear();
+
+            if (anyNamed)
+            {
+                foreach (string g in groupOrder)
+                {
+                    List<Account> list = buckets[g];
+                    string key = GroupKey(g);
+                    bool collapsed = !searching && Theme.CollapsedGroups.Contains(key);
+                    CardList.Children.Add(BuildGroupHeader(key, g, list.Count, collapsed, searching));
+                    if (!collapsed) AddCards(list);
+                }
+                if (ungrouped.Count > 0)
+                {
+                    string key = GroupKey(UngroupedName);
+                    bool collapsed = !searching && Theme.CollapsedGroups.Contains(key);
+                    CardList.Children.Add(BuildGroupHeader(key, UngroupedName, ungrouped.Count, collapsed, searching));
+                    if (!collapsed) AddCards(ungrouped);
                 }
             }
-            for (int i = cards.Count - 1; i >= common; i--)
+            else
             {
-                CardList.Children.Remove(cards[i]);
-                cards.RemoveAt(i);
-            }
-            for (int i = common; i < shownList.Count; i++)
-            {
-                OtpCard c = CreateCard(shownList[i]);
-                CardList.Children.Add(c);
-                cards.Add(c);
+                AddCards(ungrouped);   // 没人用分组：平铺列表，置顶账号排最上面
             }
 
-            EmptyHint.Visibility = shownList.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-            SetBaseStatus(accounts.Count + " 个账号 · 本地离线生成");
+            // 空状态：没有账号 vs 搜索无结果
+            bool empty = accounts.Count == 0 || shownList.Count == 0;
+            EmptyHint.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
+            if (empty && emptyTitle != null)
+            {
+                emptyTitle.Text = accounts.Count == 0 ? "还没有账号" : "没有匹配的账号";
+                emptySub.Text = accounts.Count == 0
+                    ? "点右上角「+ 添加」新建，或在设置里导入备份"
+                    : "换个关键词试试，或清空搜索框";
+            }
+
+            int pinnedCount = 0;
+            HashSet<string> groupSeen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (Account a in accounts)
+            {
+                if (a.Pinned) pinnedCount++;
+                string g = (a.Group ?? "").Trim();
+                if (g.Length > 0) groupSeen.Add(g);
+            }
+            string status = accounts.Count + " 个账号";
+            if (groupSeen.Count > 0) status += " · " + groupSeen.Count + " 个分组";
+            if (pinnedCount > 0) status += " · " + pinnedCount + " 个置顶";
+            SetBaseStatus(status + " · 本地离线生成");
             RefreshClockInterval();
+        }
+
+        private void TogglePin(Account a)
+        {
+            if (a == null) return;
+            a.Pinned = !a.Pinned;
+            SaveAccounts();
+            OtpCard c;
+            if (cardPool.TryGetValue(a, out c)) c.Set(a);
+            Rebuild();
+            SetStatus(a.Pinned ? "已置顶：" + a.Name : "已取消置顶：" + a.Name);
         }
 
         private void SetVersion()
         {
             try
             {
-                Version v = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
-                if (verText != null && v != null)
-                {
-                    verText.Content = "v" + v.Major + "." + v.Minor + "." + v.Build;
-                    if (v.Revision > 0) verText.Content += "." + v.Revision;
-                }
+                if (verText != null) verText.Content = "v" + UpdateService.DisplayVersion();
             }
             catch { }
         }
@@ -382,7 +764,7 @@ namespace OtpTool
         #region 账户增删改
         private void AddAccount()
         {
-            AccountWindow w = new AccountWindow(null);
+            AccountWindow w = new AccountWindow(null, ExistingGroupNames());
             w.Owner = this;
             if (w.ShowDialog() == true)
             {
@@ -395,7 +777,7 @@ namespace OtpTool
 
         private void EditAccount(Account a)
         {
-            AccountWindow w = new AccountWindow(a);
+            AccountWindow w = new AccountWindow(a, ExistingGroupNames());
             w.Owner = this;
             if (w.ShowDialog() == true)
             {
@@ -428,6 +810,7 @@ namespace OtpTool
             if (maxBtn != null)
                 maxBtn.Content = WindowState == WindowState.Maximized ? "\uE923" : "\uE922";
             SyncClock();
+            if (IsLoaded) SaveWindowSize();
         }
     }
 

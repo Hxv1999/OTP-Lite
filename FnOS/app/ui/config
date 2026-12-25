@@ -1,0 +1,19 @@
+{
+  ".url": {
+    "hx-otp-lite.Application": {
+      "title": "OTP Lite",
+      "desc": "OTP Lite —— 本地 TOTP 动态口令，多端同步",
+      "icon": "images/icon_{0}.png",
+      "type": "iframe",
+      "protocol": "",
+      "port": "",
+      "gatewayPrefix": "/app/hx-otp-lite",
+      "gatewaySocket": "app.sock",
+      "url": "/app/hx-otp-lite/",
+      "allUsers": true,
+      "noDisplay": false
+    }
+  }
+}
+
+

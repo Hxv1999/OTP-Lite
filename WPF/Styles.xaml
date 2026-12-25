@@ -17,6 +17,7 @@
 
     <!-- ==================== 标题栏按钮 ==================== -->
     <Style x:Key="CaptionBtn" TargetType="Button">
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
         <Setter Property="Width" Value="46"/>
         <Setter Property="Height" Value="32"/>
         <Setter Property="FontFamily" Value="{StaticResource IconFont}"/>
@@ -50,6 +51,7 @@
 
     <!-- 关闭按钮：悬停变红 -->
     <Style x:Key="CaptionCloseBtn" TargetType="Button">
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
         <Setter Property="Width" Value="46"/>
         <Setter Property="Height" Value="32"/>
         <Setter Property="FontFamily" Value="{StaticResource IconFont}"/>
@@ -84,6 +86,7 @@
 
     <!-- ==================== 普通 / 主色按钮 ==================== -->
     <Style x:Key="SoftBtn" TargetType="Button">
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
         <Setter Property="Height" Value="32"/>
         <Setter Property="Padding" Value="16,0"/>
         <Setter Property="FontSize" Value="12"/>
@@ -116,6 +119,7 @@
     </Style>
 
     <Style x:Key="AccentBtn" TargetType="Button">
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
         <Setter Property="Height" Value="32"/>
         <Setter Property="Padding" Value="16,0"/>
         <Setter Property="FontSize" Value="12"/>
@@ -146,6 +150,7 @@
 
     <!-- 纯文字按钮 -->
     <Style x:Key="LinkBtn" TargetType="Button">
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
         <Setter Property="Padding" Value="6,0"/>
         <Setter Property="FontSize" Value="11"/>
         <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}"/>
@@ -168,6 +173,7 @@
 
     <!-- ==================== 输入框 ==================== -->
     <Style x:Key="SoftBox" TargetType="TextBox">
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
         <Setter Property="Height" Value="34"/>
         <Setter Property="FontSize" Value="12"/>
         <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
@@ -199,6 +205,7 @@
     </Style>
 
     <Style x:Key="SoftPassword" TargetType="PasswordBox">
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
         <Setter Property="Height" Value="34"/>
         <Setter Property="FontSize" Value="12"/>
         <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
@@ -258,7 +265,6 @@
         <Setter Property="MaxDropDownHeight" Value="300"/>
         <Setter Property="SnapsToDevicePixels" Value="True"/>
         <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
-        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ComboBox">
@@ -312,6 +318,7 @@
 
     <!-- ==================== 开关（CheckBox 变形） ==================== -->
     <Style x:Key="SwitchChk" TargetType="CheckBox">
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
         <Setter Property="FontSize" Value="12"/>
         <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
         <Setter Property="Cursor" Value="Hand"/>
@@ -355,6 +362,7 @@
 
     <!-- ==================== 设置窗口左侧导航项 ==================== -->
     <Style x:Key="NavRadio" TargetType="RadioButton">
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
         <Setter Property="Height" Value="38"/>
         <Setter Property="Margin" Value="0,0,0,4"/>
         <Setter Property="FontSize" Value="13"/>
@@ -387,6 +395,7 @@
 
     <!-- ==================== 分段选择（主题按钮） ==================== -->
     <Style x:Key="SegBtn" TargetType="RadioButton">
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
         <Setter Property="Height" Value="34"/>
         <Setter Property="Margin" Value="0,0,6,0"/>
         <Setter Property="Padding" Value="18,0"/>

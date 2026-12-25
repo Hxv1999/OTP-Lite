@@ -9,6 +9,7 @@
     <Window.Resources>
         <!-- 主题色色块：圆形，选中套一圈 + 打勾 -->
         <Style x:Key="SwatchRadio" TargetType="RadioButton">
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
             <Setter Property="Width" Value="28"/>
             <Setter Property="Height" Value="28"/>
             <Setter Property="Margin" Value="0,0,8,0"/>
@@ -40,6 +41,7 @@
 
         <!-- 自定义色块：宽按钮形态，确认取色后底色变成自定义颜色并打勾 -->
         <Style x:Key="CustomSwatch" TargetType="RadioButton">
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
             <Setter Property="Width" Value="92"/>
             <Setter Property="Height" Value="28"/>
             <Setter Property="Margin" Value="6,0,0,0"/>
@@ -198,6 +200,8 @@
                                 <ComboBoxItem Content="主密码（每次打开要输入）"/>
                                 <ComboBoxItem Content="Windows 账户（跟随系统登录）"/>
                             </ComboBox>
+                            <TextBlock Text="要和飞牛端同步同一份加密数据，解锁方式请选「主密码」，并在两端输入同一个主密码（至少 4 位）。「Windows 账户」模式只能在这台电脑上自动解锁，飞牛端无法解密该数据。"
+                                       FontSize="10.5" Foreground="{DynamicResource FaintBrush}" Margin="0,9,0,0" TextWrapping="Wrap"/>
                             <Button x:Name="btnChangePwd" Content="修改主密码" Height="30" FontSize="11" HorizontalAlignment="Left"
                                     Style="{StaticResource SoftBtn}" Margin="0,9,0,0" Click="ChangePwd_Click"/>
 
