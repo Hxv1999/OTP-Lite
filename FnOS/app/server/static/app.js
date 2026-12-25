@@ -8,7 +8,7 @@
   var basePath = location.pathname;
   if (basePath.slice(-1) !== '/') basePath += '/';
   var API = basePath + 'api/';
-  var VERSION = '0.1.2-11';
+  var VERSION = '1.0.3';
   var GITHUB = 'https://github.com/Hxv1999/OTP-Lite';
 
   var state = {

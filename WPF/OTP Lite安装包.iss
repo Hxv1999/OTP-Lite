@@ -1,8 +1,8 @@
 ﻿; OTP Lite 安装程序脚本 (Inno Setup 6)
-; 版本 0.1.2-11（与飞牛端版本号格式统一为 x.y.z-N）
+; 版本 1.0.3（与飞牛端版本号统一为 x.y.z）
 
 #define MyAppName "OTP Lite"
-#define MyAppVersion "0.1.2-11"
+#define MyAppVersion "1.0.3"
 #define MyAppPublisher "OTP Lite"
 #define MyAppURL "https://github.com/Hxv1999/OTP-Lite"
 #define MyAppExeName "OTP Lite.exe"
@@ -14,7 +14,7 @@ AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppVerName={#MyAppName} {#MyAppVersion}
 ; PE 文件版本资源只接受四段数字，单独指定；显示名仍用上面的 x.y.z-N
-VersionInfoVersion=0.1.2.11
+VersionInfoVersion=1.0.3.0
 AppPublisher={#MyAppPublisher}
 AppPublisherURL={#MyAppURL}
 AppSupportURL={#MyAppURL}

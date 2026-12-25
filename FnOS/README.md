@@ -19,7 +19,7 @@ OTP Lite 的飞牛 fnOS 原生版本（`.fpk`，**非 Docker**，零第三方依
 | 点击卡片复制验证码 | ✅ | 优先 Clipboard API，HTTP 环境下自动回退 `execCommand('copy')` |
 | 隐藏 / 显示验证码 | ✅ | 工具栏一键切换；设置中可默认隐藏（新增账号也会先隐藏） |
 | 搜索 | ✅ | 按名称、备注、分组名实时过滤；搜索时全部分组自动展开 |
-| 账号分组（可展开 / 收起） | ✅ | 编辑账号时可填写分组或点选已有分组快捷按钮；列表按「分组（按首次出现顺序）→ 未分组」显示，点分组标题原地折叠 / 展开，卡片高度、透明度与间距带平滑过渡动画，收起状态按飞牛账号分别存在浏览器本地（`localStorage: otplite.collapsed.<账号>`），刷新后保持；没人用过分组时保持原平铺列表。分组字段 `Group` 与 Windows 端（0.1.2.11 起）共用同一份 `accounts.json` / `accounts.dat`，两端双向同步保留 |
+| 账号分组（可展开 / 收起） | ✅ | 编辑账号时可填写分组或点选已有分组快捷按钮；列表按「分组（按首次出现顺序）→ 未分组」显示，点分组标题原地折叠 / 展开，卡片高度、透明度与间距带平滑过渡动画，收起状态按飞牛账号分别存在浏览器本地（`localStorage: otplite.collapsed.<账号>`），刷新后保持；没人用过分组时保持原平铺列表。分组字段 `Group` 与 Windows 端（1.0.3 起）共用同一份 `accounts.json` / `accounts.dat`，两端双向同步保留 |
 | 账号置顶（组内置顶） | ✅ | 点卡片上的图钉置顶 / 取消置顶：置顶账号**留在原分组内**，排到该组最前面（不单独另起「置顶」分组；取消置顶后回到组内原顺序）；未使用分组时置顶账号排在平铺列表最上面；编辑弹窗里也有「置顶显示」开关；字段 `Pinned` 与 Windows 端同步 |
 | 添加 / 编辑 / 删除账号 | ✅ | 名称、分组、置顶、Base32 密钥、算法、位数、周期、备注、头像；删除有二次确认 |
 | 随机密钥 | ✅ | `crypto.getRandomValues` 生成 20 字节 Base32（160 bit） |
@@ -47,10 +47,10 @@ OTP Lite 的飞牛 fnOS 原生版本（`.fpk`，**非 Docker**，零第三方依
 
 ## 2. 安装
 
-产物：`FnOS/hx-otp-lite_0.1.2-11.fpk`（约 273 KB，**已由飞牛开发者证书签名**）。版本号遵循 fnOS 应用中心规范 `x.y.z-N`：`0.1.2` 为版本线、`11` 为修订号（与同期桌面端 `0.1.2.11` 对应）。
+产物：`FnOS/hx-otp-lite_1.0.3.fpk`（约 273 KB，**已由飞牛开发者证书签名**）。版本号为 fnOS 应用中心规范的三段式 `x.y.z`，与桌面端 `1.0.3` 保持一致。
 
 1. 打开飞牛 fnOS 桌面 → **应用中心** → 右上角 **手动安装**（或在「我的应用」中选择安装本地应用）。
-2. 选择 `hx-otp-lite_0.1.2-11.fpk`，按向导完成安装。
+2. 选择 `hx-otp-lite_1.0.3.fpk`，按向导完成安装。
 3. 安装后在飞牛桌面出现 **OTP Lite** 图标；点击后以飞牛内嵌窗口（iframe）打开，无需再次登录。
 4. 如需把数据放进同步目录，先到 **应用中心 → OTP Lite → 应用设置 → 访问权限** 中授权对应共享文件夹，再进入应用「设置 → 数据与备份」选择。
 
@@ -190,7 +190,7 @@ OTP Lite 后端（server.py，仅监听 Unix Socket，不开放任何 TCP 端口
 
 ```text
 FnOS/
-├─ manifest                 # 应用元数据（appname=hx-otp-lite, version=0.1.2-11, 打包时由 fnpack 回填 checksum 并签名）
+├─ manifest                 # 应用元数据（appname=hx-otp-lite, version=1.0.3, 打包时由 fnpack 回填 checksum 并签名）
 ├─ ICON.PNG / ICON_256.PNG  # 应用图标（由图标包钥匙图形改色的蓝底白钥匙，铺满画布）
 ├─ cmd/                     # 生命周期脚本（main / apply_open_mode / install|upgrade|config|uninstall 回调）
 ├─ config/
@@ -212,7 +212,7 @@ FnOS/
 │     └─ images/            # icon_64 / icon_128 / icon_256
 ├─ docs/screenshots/        # 界面截图
 ├─ build-fpk.py             # 一键规范化 + 打包 + 校验脚本
-└─ hx-otp-lite_0.1.2-11.fpk      # 构建产物（开发者证书签名）
+└─ hx-otp-lite_1.0.3.fpk        # 构建产物（开发者证书签名）
 ```
 
 ### 数据目录（运行时）
@@ -281,8 +281,8 @@ python build-fpk.py --fnpack C:/fd_build/fnpack-1.3.4.exe
 - **加密 2FAS 界面导入实测**（`ui_enc2fas_test.mjs`）：13/13 PASS——真实浏览器选中加密的 `.2fas` 后弹出「2FAS 备份密码」输入框，手机视口 390px 下弹层贴合底部且无横向溢出；错密码时提示「2FAS 备份密码不正确」并清空重试；正确密码后出现 2 张卡片、验证码 6 位 / 8 位正确、HOTP 被跳过、后端持久化 2 个账号，控制台无异常。
 - **2FAS 界面导入实测**（`ui_2fas_test.mjs`）：10/10 PASS——在真实浏览器里点「导入备份」选中用户提供的 `Backup_2026-12-24.2fas`，经文件选择框上传后页面出现 7 张卡片，名称顺序、备注（纯账号 / 发行方+账号 / link 回退）、6 位验证码与后端持久化全部核对通过。
 - **手机界面**（Chrome Headless 移动端模拟 390×844 / 360×780 / 320×700，`deviceScaleFactor=2`、`mobile=true`）：空状态、列表、添加/编辑、二维码、设置各页逐屏截图检查，页面无横向溢出、无元素越界、控制台无异常。
-- **账号分组 / 置顶 / 关于页下载入口**（v0.1.2-11，真实浏览器 Chrome Headless + CDP）：12/12 PASS——具名分组按首次出现排序、未分组最后，没有单独的「置顶」分组；置顶账号留在原分组内并排到该组最前（组内其余账号保持原顺序，取消置顶回到组内原顺序），`accounts.json` 的 `Group` / `Pinned` 落盘正确；点分组标题原地折叠（`.group.collapsed` 类名切换、`grid-template-rows` 1fr↔0fr 高度与透明度平滑过渡、箭头转向、计数胶囊不变，不整表重绘），收起状态写入按账号隔离的 `localStorage` 且刷新后保持；搜索分组名只显示匹配账号且分组强制展开；编辑弹窗回显分组、已有分组快捷按钮、置顶勾选；设置 → 关于显示 `v0.1.2-11` 与「Windows 桌面端下载」区块（按钮与地址均指向 `https://github.com/Hxv1999/OTP-Lite/releases/latest`）；桌面 900px 与手机 390px 截图检查无溢出。
-- **打包**：`fnpack 1.3.4` 生成签名包 `hx-otp-lite_0.1.2-11.fpk`（278159 字节），校验 `manifest.checksum == md5(app.tgz) == 7510d3e947549f02d8674b18cadf9912`（`app.tgz` 210063 字节）；`META-INF/signature.json` 为 RSA-SHA256 签名且证书指纹与已导入证书一致。manifest 更新日志同样只保留一条合并后的 `0.1.2-11`。
+- **账号分组 / 置顶 / 关于页下载入口**（v1.0.3，真实浏览器 Chrome Headless + CDP）：12/12 PASS——具名分组按首次出现排序、未分组最后，没有单独的「置顶」分组；置顶账号留在原分组内并排到该组最前（组内其余账号保持原顺序，取消置顶回到组内原顺序），`accounts.json` 的 `Group` / `Pinned` 落盘正确；点分组标题原地折叠（`.group.collapsed` 类名切换、`grid-template-rows` 1fr↔0fr 高度与透明度平滑过渡、箭头转向、计数胶囊不变，不整表重绘），收起状态写入按账号隔离的 `localStorage` 且刷新后保持；搜索分组名只显示匹配账号且分组强制展开；编辑弹窗回显分组、已有分组快捷按钮、置顶勾选；设置 → 关于显示 `v1.0.3` 与「Windows 桌面端下载」区块（按钮与地址均指向 `https://github.com/Hxv1999/OTP-Lite/releases/latest`）；桌面 900px 与手机 390px 截图检查无溢出。
+- **打包**：`fnpack 1.3.4` 生成签名包 `hx-otp-lite_1.0.3.fpk`（278295 字节），校验 `manifest.checksum == md5(app.tgz) == 5f6365727c0525b7c1f79b5f8dfd6483`（`app.tgz` 210110 字节）；`META-INF/signature.json` 为 RSA-SHA256 签名且证书指纹与已导入证书一致。manifest 更新日志同样只保留一条合并后的 `1.0.3`。
 
 ---
 

@@ -38,7 +38,7 @@ from otpcrypto import (MAGIC, encrypt_blob, decrypt_blob, totp, random_secret,
                        base32_decode, parse_otpauth, otpauth_url, parse_2fas_services,
                        decrypt_2fas_services)
 
-VERSION = "0.1.2-11"
+VERSION = "1.0.3"
 APP_NAME = "OTP Lite"
 ROOT_DIR = os.environ.get("OTP_DATA_DIR", "/data")
 os.makedirs(ROOT_DIR, exist_ok=True)
@@ -89,10 +89,11 @@ DEFAULT_SETTINGS = {
 }
 
 CHANGELOG = [
-    {"tag": "0.1.2-11", "date": "2026-12-25",
-     "body": "0.1.2-11 更新内容：\n"
+    {"tag": "1.0.3", "date": "2026-12-25",
+     "body": "1.0.3 更新内容：\n"
              "· 账号分组与置顶：编辑账号时可填写或点选已有分组，列表按分组显示，点分组标题可展开 / 收起（带平滑过渡动画，收起状态按飞牛账号分别记住）；点卡片上的图钉在各自分组内置顶、排到该组最前面（不单独另起置顶分组，取消置顶回到组内原顺序）；搜索同时匹配分组名。\n"
              "· 设置 → 关于新增「Windows 桌面端下载」入口：可直接打开 GitHub 最新 Release 页面或一键复制下载地址。\n"
+             "· Windows 端二维码导出支持 QR 版本 1–40，长备注 / 长密钥也能正常生成。\n"
              "· 2FAS 备份导入：设置 → 数据与备份 → 导入备份可直接选择 .2fas 文件（明文或开启密码保护的均可，加密备份弹窗输入备份密码本地解密），发行方与账号合并写入备注，HOTP / Steam 跳过。\n"
              "· 手机界面适配：卡片、工具条、弹窗与设置页针对小屏重新排版，底部弹层、安全区留白、触控按钮加大。\n"
              "· 与 Windows 端同步加密数据：自动识别飞牛同步过来的加密 accounts.dat（OTPENC01）并弹出解锁页，输入同一个主密码解锁后自动采用加密模式写回；全链路与 Windows 端共用同一份数据文件与分组 / 置顶字段。\n"
