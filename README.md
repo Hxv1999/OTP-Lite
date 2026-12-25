@@ -23,11 +23,11 @@ Windows 深色模式见 [`store-screenshots/windows/windows-02-dark.png`](store-
 - 最新发布：[GitHub Releases](https://github.com/Hxv1999/OTP-Lite/releases/latest)
 - Windows 安装版：`OTP-Lite-1.0.3-setup.exe`（安装向导、开始菜单快捷方式、卸载程序）
 - Windows 便携版：`OTP-Lite-1.0.3-portable.zip`（解压后直接运行 `OTP Lite.exe`）
-- 飞牛 fnOS 原生版：`hx-otp-lite_1.0.3.fpk`（包名 `hx-otp-lite`，已由飞牛开发者证书签名）
+- 飞牛 fnOS 原生版：`otp-lite_1.0.3.fpk`（已由飞牛开发者证书签名）
 
 ## 飞牛 fnOS 原生版
 
-仓库 [`FnOS/`](FnOS/) 目录提供飞牛 fnOS 原生应用（`.fpk`，非 Docker，零第三方依赖）：通过飞牛统一网关鉴权、不开放独立端口；每个飞牛账号的账号、验证码、设置与自选目录完全隔离；数据文件与 Windows 端同名同格式（含 `OTPENC01` 加密），可放进飞牛同步目录与电脑端双向同步。最新飞牛版为 **`1.0.3`**（fnOS 规范 `x.y.z`），包名 `hx-otp-lite`，产物 `FnOS/hx-otp-lite_1.0.3.fpk`，已由飞牛开发者证书签名。详见 [FnOS/README.md](FnOS/README.md)。
+仓库 [`FnOS/`](FnOS/) 目录提供飞牛 fnOS 原生应用（`.fpk`，非 Docker，零第三方依赖）：通过飞牛统一网关鉴权、不开放独立端口；每个飞牛账号的账号、验证码、设置与自选目录完全隔离；数据文件与 Windows 端同名同格式（含 `OTPENC01` 加密），可放进飞牛同步目录与电脑端双向同步。最新飞牛版为 **`1.0.3`**（fnOS 规范 `x.y.z`），产物 `FnOS/otp-lite_1.0.3.fpk`，已由飞牛开发者证书签名。详见 [FnOS/README.md](FnOS/README.md)。
 
 ## 特点
 

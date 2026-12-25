@@ -47,10 +47,10 @@ OTP Lite 的飞牛 fnOS 原生版本（`.fpk`，**非 Docker**，零第三方依
 
 ## 2. 安装
 
-产物：`FnOS/hx-otp-lite_1.0.3.fpk`（约 273 KB，**已由飞牛开发者证书签名**）。版本号为 fnOS 应用中心规范的三段式 `x.y.z`，与桌面端 `1.0.3` 保持一致。
+产物：`FnOS/otp-lite_1.0.3.fpk`（约 273 KB，**已由飞牛开发者证书签名**）。版本号为 fnOS 应用中心规范的三段式 `x.y.z`，与桌面端 `1.0.3` 保持一致。
 
 1. 打开飞牛 fnOS 桌面 → **应用中心** → 右上角 **手动安装**（或在「我的应用」中选择安装本地应用）。
-2. 选择 `hx-otp-lite_1.0.3.fpk`，按向导完成安装。
+2. 选择 `otp-lite_1.0.3.fpk`，按向导完成安装。
 3. 安装后在飞牛桌面出现 **OTP Lite** 图标；点击后以飞牛内嵌窗口（iframe）打开，无需再次登录。
 4. 如需把数据放进同步目录，先到 **应用中心 → OTP Lite → 应用设置 → 访问权限** 中授权对应共享文件夹，再进入应用「设置 → 数据与备份」选择。
 
@@ -83,10 +83,10 @@ OTP Lite 的飞牛 fnOS 原生版本（`.fpk`，**非 Docker**，零第三方依
 OTP Lite 后端（server.py，仅监听 Unix Socket，不开放任何 TCP 端口）
 ```
 
-- `ui/config` 声明 `type=iframe`、`gatewayPrefix=/app/hx-otp-lite`、`gatewaySocket=app.sock`、`url=/app/hx-otp-lite/`、`allUsers=true`，所有飞牛用户都能在桌面看到图标。
+- `ui/config` 声明 `type=iframe`、应用专属网关前缀（`gatewayPrefix`）、`gatewaySocket=app.sock`、对应入口 `url`、`allUsers=true`，所有飞牛用户都能在桌面看到图标。
 - `cmd/main start` 设置 `OTP_SOCKET=${TRIM_APPDEST}/app.sock`，`server.py` 用标准库 `socketserver` 直接监听 `AF_UNIX`（权限 0660），**没有独立 HTTP 端口**，也不做自己的账号密码登录——身份完全来自飞牛网关。
 - 每个请求都校验网关头：`X-Trim-Userid` 与 `X-Trim-Username` 必须同时存在且匹配 `^[\w.\-@]{1,64}$`，否则返回 `403`。`/api/health` 为唯一公开接口。
-- 兼容保留或剥离 `/app/hx-otp-lite` 前缀；静态资源与 API 使用相对路径，放在网关子路径下无需改配置。
+- 兼容保留或剥离应用网关前缀；静态资源与 API 使用相对路径，放在网关子路径下无需改配置。
 - 独立端口模式（`OTP_PORT`，仅本机调试 / Docker 备用）需显式启用：首次启动生成 48 位访问密钥写入数据目录 `access_token.txt`，登录后发放 HttpOnly 会话 Cookie；默认不开启。
 
 ### 飞牛注入的环境变量
@@ -190,7 +190,7 @@ OTP Lite 后端（server.py，仅监听 Unix Socket，不开放任何 TCP 端口
 
 ```text
 FnOS/
-├─ manifest                 # 应用元数据（appname=hx-otp-lite, version=1.0.3, 打包时由 fnpack 回填 checksum 并签名）
+├─ manifest                 # 应用元数据（version=1.0.3，打包时由 fnpack 回填 checksum 并签名）
 ├─ ICON.PNG / ICON_256.PNG  # 应用图标（由图标包钥匙图形改色的蓝底白钥匙，铺满画布）
 ├─ cmd/                     # 生命周期脚本（main / apply_open_mode / install|upgrade|config|uninstall 回调）
 ├─ config/
@@ -212,7 +212,7 @@ FnOS/
 │     └─ images/            # icon_64 / icon_128 / icon_256
 ├─ docs/screenshots/        # 界面截图
 ├─ build-fpk.py             # 一键规范化 + 打包 + 校验脚本
-└─ hx-otp-lite_1.0.3.fpk        # 构建产物（开发者证书签名）
+└─ otp-lite_1.0.3.fpk      # 构建产物（开发者证书签名）
 ```
 
 ### 数据目录（运行时）
@@ -229,7 +229,7 @@ ${TRIM_APPDEST}/app.sock            # 仅对本机飞牛网关开放的 Unix Soc
 
 ## 9. API 一览
 
-所有接口位于 `/app/hx-otp-lite/api/`（网关转发时可能保留该前缀，服务端两者都兼容）。除 `/api/health` 外均需网关头（或独立模式会话）。
+所有接口位于应用网关前缀下的 `/api/`（网关转发时可能保留该前缀，服务端两者都兼容）。除 `/api/health` 外均需网关头（或独立模式会话）。
 
 | 方法 | 路径 | 作用 |
 | --- | --- | --- |
@@ -266,7 +266,7 @@ OTP_PORT=8765 OTP_DATA_DIR=/tmp/otp-dev python3 server.py
 
 # 1b) 模拟飞牛网关（校验 X-Trim-Userid / X-Trim-Username 头，最接近真实运行环境）
 OTP_PORT=18765 OTP_EMULATE_GATEWAY=1 OTP_ALLOW_ANY_DIR=1 OTP_DATA_DIR=/tmp/otp-dev python3 server.py
-# 另开终端运行测试代理注入网关头后访问 http://127.0.0.1:18766/app/hx-otp-lite/
+# 另开终端运行测试代理注入网关头后访问应用网关路径（如 http://127.0.0.1:18766/）
 # （脚本见测试目录 gateway_proxy.py；Linux 上可直接用 curl -H "X-Trim-Userid: 1000" ... 调试）
 
 # 2) 重新打包（图标已随仓库提供，无需 Pillow）
@@ -282,7 +282,7 @@ python build-fpk.py --fnpack C:/fd_build/fnpack-1.3.4.exe
 - **2FAS 界面导入实测**（`ui_2fas_test.mjs`）：10/10 PASS——在真实浏览器里点「导入备份」选中用户提供的 `Backup_2026-12-24.2fas`，经文件选择框上传后页面出现 7 张卡片，名称顺序、备注（纯账号 / 发行方+账号 / link 回退）、6 位验证码与后端持久化全部核对通过。
 - **手机界面**（Chrome Headless 移动端模拟 390×844 / 360×780 / 320×700，`deviceScaleFactor=2`、`mobile=true`）：空状态、列表、添加/编辑、二维码、设置各页逐屏截图检查，页面无横向溢出、无元素越界、控制台无异常。
 - **账号分组 / 置顶 / 关于页下载入口**（v1.0.3，真实浏览器 Chrome Headless + CDP）：12/12 PASS——具名分组按首次出现排序、未分组最后，没有单独的「置顶」分组；置顶账号留在原分组内并排到该组最前（组内其余账号保持原顺序，取消置顶回到组内原顺序），`accounts.json` 的 `Group` / `Pinned` 落盘正确；点分组标题原地折叠（`.group.collapsed` 类名切换、`grid-template-rows` 1fr↔0fr 高度与透明度平滑过渡、箭头转向、计数胶囊不变，不整表重绘），收起状态写入按账号隔离的 `localStorage` 且刷新后保持；搜索分组名只显示匹配账号且分组强制展开；编辑弹窗回显分组、已有分组快捷按钮、置顶勾选；设置 → 关于显示 `v1.0.3` 与「Windows 桌面端下载」区块（按钮与地址均指向 `https://github.com/Hxv1999/OTP-Lite/releases/latest`）；桌面 900px 与手机 390px 截图检查无溢出。
-- **打包**：`fnpack 1.3.4` 生成签名包 `hx-otp-lite_1.0.3.fpk`（278295 字节），校验 `manifest.checksum == md5(app.tgz) == 5f6365727c0525b7c1f79b5f8dfd6483`（`app.tgz` 210110 字节）；`META-INF/signature.json` 为 RSA-SHA256 签名且证书指纹与已导入证书一致。manifest 更新日志同样只保留一条合并后的 `1.0.3`。
+- **打包**：`fnpack 1.3.4` 生成签名包 `otp-lite_1.0.3.fpk`（278295 字节），校验 `manifest.checksum == md5(app.tgz) == 5f6365727c0525b7c1f79b5f8dfd6483`（`app.tgz` 210110 字节）；`META-INF/signature.json` 为 RSA-SHA256 签名且证书指纹与已导入证书一致。manifest 更新日志同样只保留一条合并后的 `1.0.3`。
 
 ---
 
